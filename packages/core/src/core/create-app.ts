@@ -83,12 +83,27 @@ const defaultLogger: Logger = {
  * Async providers are awaited, then `onModuleInit` and `onApplicationBootstrap` run, before the app is returned.
  */
 export async function createApp(options: AppOptions = {}) {
+  const booting: { context?: ApplicationContext } = {};
+  try {
+    return await buildApp(options, booting);
+  } catch (error) {
+    // Close what was already built (an open database connection...) so a failed boot leaks nothing
+    await booting.context?.close('boot-failure').catch((cleanupError: unknown) => {
+      (options.logger ?? defaultLogger).error('Shutdown hooks failed after a failed boot', cleanupError);
+    });
+    throw error;
+  }
+}
+
+async function buildApp(options: AppOptions, booting: { context?: ApplicationContext }) {
   const logger = options.logger ?? defaultLogger;
   const graph = buildModuleGraph({
     modules: options.modules ?? [],
     providers: [Reflector, DiscoveryService, ...(options.providers ?? [])],
     controllers: options.controllers ?? [],
   });
+  const context = new ApplicationContext(graph);
+  booting.context = context;
   graph.root.container.register({ provide: MODULE_GRAPH, useValue: graph });
   graph.root.exportTokens.add(MODULE_GRAPH);
   applyOverrides(graph, options.overrides ?? []);
@@ -192,7 +207,6 @@ export async function createApp(options: AppOptions = {}) {
 
   for (const route of routes) registerRoute(app, route);
 
-  const context = new ApplicationContext(graph);
   app.onStop(() => context.close());
   appContexts.set(app, context);
   await context.init();

@@ -27,7 +27,10 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.wiki.git" wiki-remote
+          if ! git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.wiki.git" wiki-remote; then
+            echo "::error::The wiki repository does not exist yet. Create any first page in the repository's Wiki tab, then run this workflow again (gh workflow run wiki.yml)."
+            exit 1
+          fi
           find wiki-remote -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -R wiki/. wiki-remote/
           cd wiki-remote

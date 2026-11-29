@@ -399,6 +399,28 @@ describe('lifecycle hooks', () => {
     expect(calls).toEqual(['high:destroy:SIGTERM', 'low:destroy:SIGTERM', 'high:before', 'low:before', 'high:shutdown', 'low:shutdown']);
   });
 
+  it('runs the shutdown hooks of what was built when createApp fails midway', async () => {
+    const closed: string[] = [];
+
+    @Injectable()
+    class Connection implements OnApplicationShutdown {
+      onApplicationShutdown(signal?: string) {
+        closed.push(`connection:${signal}`);
+      }
+    }
+
+    @Module({ providers: [Connection], exports: [Connection] })
+    class DatabaseModule {}
+
+    const BROKEN = new InjectionToken('BROKEN');
+
+    @Module({ imports: [DatabaseModule], providers: [{ provide: BROKEN, useFactory: async () => Promise.reject(new Error('second step failed')) }] })
+    class FeatureModule {}
+
+    await expect(createApp({ modules: [FeatureModule], logger: silent })).rejects.toThrow('second step failed');
+    expect(closed).toEqual(['connection:boot-failure']);
+  });
+
   it('fails createApp when onModuleInit throws', async () => {
     @Injectable()
     class Fails implements OnModuleInit {

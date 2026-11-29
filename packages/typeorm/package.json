@@ -1,0 +1,18 @@
+{
+  "name": "@elyest/typeorm",
+  "version": "0.1.0",
+  "description": "TypeORM integration for elyest: data sources, repositories and transactions as injectable providers.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/wllamasr/elyest/wiki",
+  "files": ["src"],
+  "engines": { "bun": ">=1.2.0" },
+  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "repository": { "type": "git", "url": "git+https://github.com/wllamasr/elyest.git", "directory": "packages/typeorm" },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "keywords": ["elysia", "bun", "elyest", "typeorm", "database", "orm"],
+  "peerDependencies": { "@elyest/core": "workspace:^", "typeorm": "^1.1.0" },
+  "devDependencies": { "@elyest/core": "workspace:*", "@elyest/config": "workspace:*", "sql.js": "^1.17.0", "typeorm": "^1.1.3", "zod": "^4" }
+}

@@ -2,6 +2,8 @@
 
 This page takes you from an empty folder to a running API with a module, a validated body, an authenticated route and a serialized answer. It takes about ten minutes. You need [Bun](https://bun.sh) 1.2 or later.
 
+In a hurry? `bun create elyest my-api` generates a ready project with configuration, a health check and tests; see [Project Generator](Project-Generator). This page builds one by hand so you see every piece.
+
 ## 1. Create the project
 
 ```sh
@@ -137,6 +139,8 @@ The CSRF check is on by default: a state-changing request that carries an `Origi
 
 - [Request Pipeline](Request-Pipeline): what runs, in which order, for every request.
 - [Guards and Interceptors](Guards-and-Interceptors): reusable checks and wrappers.
+- [Config](Config): typed settings validated at boot.
+- [TypeORM](TypeORM): store data in a database.
 - [Lifecycle Hooks](Lifecycle-Hooks): open and close connections cleanly.
 - [Testing](Testing): test the app without opening a port.
 - [Configuration Reference](Configuration-Reference): every `createApp` option.

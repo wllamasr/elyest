@@ -35,6 +35,10 @@ Turn on `experimentalDecorators` and `emitDecoratorMetadata` in `tsconfig.json`.
 | `@elyest/core/net` | `safeFetch`, an SSRF-safe HTTP client |
 | `@elyest/core/webhooks` | Webhook signing and verification |
 | `@elyest/core/errors` | The `HttpError` classes alone |
+| `@elyest/config` | Typed, validated configuration: [Config](Config) |
+| `@elyest/typeorm` | TypeORM data sources and repositories: [TypeORM](TypeORM) |
+| `@elyest/testing` | Test helpers: [Testing](Testing) |
+| `create-elyest` | `bun create elyest my-api`: [Project Generator](Project-Generator) |
 
 More packages are planned; see [Roadmap](Roadmap).
 
@@ -44,8 +48,10 @@ More packages are planned; see [Roadmap](Roadmap).
 
 **Application structure:** [Dependency Injection](Dependency-Injection) · [Modules](Modules) · [Lifecycle Hooks](Lifecycle-Hooks) · [Discovery](Discovery)
 
+**Packages:** [Config](Config) · [TypeORM](TypeORM) · [Testing](Testing) · [Project Generator](Project-Generator)
+
 **Security:** [HTTP Security](HTTP-Security) · [Security Helpers](Security-Helpers) · [Safe Fetch](Safe-Fetch) · [Webhook Signatures](Webhook-Signatures)
 
-**Utilities and reference:** [Request Memo](Request-Memo) · [Testing](Testing) · [Configuration Reference](Configuration-Reference)
+**Utilities and reference:** [Request Memo](Request-Memo) · [Configuration Reference](Configuration-Reference)
 
 **Project:** [Roadmap](Roadmap) · [Contributing](Contributing)
