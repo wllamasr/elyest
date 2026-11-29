@@ -1,0 +1,258 @@
+import { Elysia, type ElysiaConfig } from 'elysia';
+import 'reflect-metadata';
+import { ForbiddenError, HttpError, UnauthorizedError, ValidationError } from '../errors';
+import { createBodyLimits, type BodyLimitOptions } from '../security/body-limit';
+import { createCsrfGuard, type CsrfOptions } from '../security/csrf';
+import { runWithRequestMemo } from '../utils/request-memo';
+import { Container, type Constructor, type Provider } from './container';
+import type { GuardRef, InterceptorRef } from './decorators';
+import { corsHeaders, corsPreflight, securityHeaders, withHeaders, type CorsOptions, type SecurityHeadersOptions } from './http-security';
+import { Reflector } from './reflector';
+import { BootError, collectModules, collectRoutes, type RouteRecord } from './routes';
+import { applySerializer, compileParam, toPlainResponse } from './serialize';
+import type { CanActivate, ExecutionContext, Interceptor, Logger } from './types';
+
+export interface AppOptions {
+  /** Root modules; their imports are walked once each. */
+  modules?: Constructor[];
+  /** Controllers outside any module. */
+  controllers?: Constructor[];
+  /** Providers outside any module. */
+  providers?: Provider[];
+  /** Registered last, so they replace anything above (test doubles). */
+  overrides?: Provider[];
+  /** Bring your own container; default a fresh one per app. */
+  container?: Container;
+
+  /**
+   * Resolves the principal of a request (from a cookie, a bearer token...). Return `null`/`undefined` for anonymous.
+   * On a `@Public()` route a thrown error is treated as anonymous, so a stale credential never locks a public page.
+   */
+  authenticate?: (context: any) => unknown | Promise<unknown>;
+  /** Judges `@Authorize(requirement)`. Required as soon as one route uses `@Authorize` (checked at boot). `false` is a 403. */
+  authorizer?: (user: any, requirement: unknown, context: ExecutionContext) => boolean | Promise<boolean>;
+
+  /** Run on every route, before class and method guards. */
+  guards?: GuardRef[];
+  /** Wrap every route, outside class and method interceptors. */
+  interceptors?: InterceptorRef[];
+  /** Called before the route's access check, e.g. a rate limiter's `check`. Throw an `HttpError` to refuse. */
+  beforeHandle?: Array<(context: any) => unknown | Promise<unknown>>;
+
+  /** CORS; off unless configured. */
+  cors?: CorsOptions | false;
+  /** Security headers on every answer; on by default. */
+  securityHeaders?: SecurityHeadersOptions | false;
+  /** Origin check on state-changing requests (cookie-session CSRF defence); on by default. */
+  csrf?: CsrfOptions | false;
+  /** Declared body size limits checked before the body is read; on by default. `maxRequestBodyBytes` sets Bun's hard ceiling. */
+  bodyLimit?: (BodyLimitOptions & { maxRequestBodyBytes?: number }) | false;
+
+  /** Include error messages of unexpected errors and stack traces in answers. Never in production. Default false. */
+  exposeErrorDetails?: boolean;
+  /** Called for every `HttpError` before it is answered (e.g. clear session cookies on a 401). */
+  onHttpError?: (error: HttpError, context: any) => void;
+  logger?: Logger;
+  /** Passed to `new Elysia(...)`. `serve.maxRequestBodySize` is set from `bodyLimit` unless given here. */
+  elysia?: ElysiaConfig<any>;
+}
+
+const appContainers = new WeakMap<object, Container>();
+
+/** The DI container behind an app built by `createApp`. */
+export function getContainer(app: object): Container {
+  const container = appContainers.get(app);
+  if (!container) throw new Error('This app was not created by elyest createApp()');
+  return container;
+}
+
+const resolveRef = <T>(container: Container, ref: Constructor<T> | T): T =>
+  typeof ref === 'function' ? container.get(ref as Constructor<T>) : (ref as T);
+
+const defaultLogger: Logger = {
+  error: (message, meta) => console.error(message, meta ?? ''),
+  warn: (message, meta) => console.warn(message, meta ?? ''),
+};
+
+/**
+ * Builds an Elysia app from decorated controllers. The pipeline of every route, in order:
+ * `beforeHandle` hooks → authenticate → access (`@Public`/`@Authenticated`/`@Authorize`) → guards (global, class, method) →
+ * parameters (validated) → interceptors (global, class, method) → handler → `@Serialize` (fails closed).
+ * Everything that can be wrong with the wiring fails here, at boot, not on the first request.
+ */
+export function createApp(options: AppOptions = {}) {
+  const logger = options.logger ?? defaultLogger;
+  const container = options.container ?? new Container();
+  const fromModules = collectModules(options.modules ?? []);
+  const controllers = [...fromModules.controllers, ...(options.controllers ?? []).filter((c) => !fromModules.controllers.includes(c))];
+
+  container.register(Reflector, ...fromModules.providers, ...(options.providers ?? []), ...controllers, ...(options.overrides ?? []));
+
+  const routes = collectRoutes(controllers);
+  if (!options.authorizer) {
+    const needing = routes.find((route) => route.access.kind === 'authorize');
+    if (needing) {
+      throw new BootError(`${needing.controller.name}.${String(needing.handlerName)} uses @Authorize but createApp() has no authorizer.`);
+    }
+  }
+
+  // Resolve the whole graph now: a missing provider or a cycle is a boot failure
+  container.validate();
+  const globalGuards = (options.guards ?? []).map((ref) => resolveRef<CanActivate>(container, ref));
+  const globalInterceptors = (options.interceptors ?? []).map((ref) => resolveRef<Interceptor>(container, ref));
+
+  const bodyLimits = options.bodyLimit === false ? undefined : createBodyLimits(options.bodyLimit ?? {});
+  for (const route of routes) {
+    if (route.uploadLimit) {
+      if (!bodyLimits) throw new BootError(`${route.controller.name}.${String(route.handlerName)} declares @UploadLimit but bodyLimit is off`);
+      bodyLimits.registerRoute(route.method, route.fullPath, route.uploadLimit);
+    }
+  }
+  const cors = options.cors || undefined;
+  // An origin trusted for CORS (an exact list) is trusted for state-changing requests too; a predicate must be repeated in `csrf.allowedOrigins`
+  const corsOrigins = cors && Array.isArray(cors.origins) ? cors.origins : [];
+  const csrfGuard =
+    options.csrf === false
+      ? undefined
+      : createCsrfGuard({ ...(options.csrf ?? {}), allowedOrigins: [...(options.csrf?.allowedOrigins ?? []), ...corsOrigins] });
+  const baseHeaders = options.securityHeaders === false ? {} : securityHeaders(options.securityHeaders ?? {});
+
+  const elysiaConfig: ElysiaConfig<any> = { ...(options.elysia ?? {}) };
+  if (bodyLimits && elysiaConfig.serve?.maxRequestBodySize === undefined) {
+    const explicit = options.bodyLimit ? options.bodyLimit.maxRequestBodyBytes : undefined;
+    elysiaConfig.serve = { ...(elysiaConfig.serve ?? {}), maxRequestBodySize: bodyLimits.maxRequestBodyBytes(explicit) };
+  }
+
+  const app = new Elysia(elysiaConfig)
+    // Headers first, on `set`, so errors thrown later still carry them; refusals here are cheap and happen before the body is read
+    .onRequest(({ request, set }) => {
+      const headers = cors ? { ...baseHeaders, ...corsHeaders(cors, request) } : baseHeaders;
+      Object.assign(set.headers, headers);
+      if (cors) {
+        const preflight = corsPreflight(cors, request, baseHeaders);
+        if (preflight) return preflight;
+      }
+      const refused = csrfGuard?.(request) ?? bodyLimits?.guard(request);
+      if (refused) return withHeaders(refused, headers);
+    })
+    .onError(({ code, error, set, request, ...context }) => {
+      if (error instanceof HttpError) {
+        options.onHttpError?.(error, { request, set, ...context });
+        set.status = error.status;
+        if (error.headers) Object.assign(set.headers, error.headers);
+        if (error instanceof ValidationError) {
+          return { status: error.status, message: error.message, error: error.name, errors: error.errors };
+        }
+        return {
+          status: error.status,
+          message: error.message,
+          error: error.name,
+          ...(error.code ? { code: error.code } : {}),
+          ...(error.details !== undefined ? { details: error.details } : {}),
+          ...(options.exposeErrorDetails ? { stack: error.stack } : {}),
+        };
+      }
+      if (code === 'NOT_FOUND') {
+        set.status = 404;
+        return { status: 404, message: 'Not Found', error: 'NotFoundError' };
+      }
+      // An unreadable body is the client's error, not ours
+      if (code === 'PARSE') {
+        set.status = 400;
+        return { status: 400, message: 'Bad Request', error: 'BadRequestError' };
+      }
+      if (code === 'VALIDATION') {
+        set.status = 422;
+        return { status: 422, message: 'Validation failed', error: 'ValidationError' };
+      }
+      const unexpected = error as Error;
+      logger.error('[elyest] Unhandled error', { message: unexpected?.message, stack: unexpected?.stack, code });
+      set.status = 500;
+      return {
+        status: 500,
+        message: options.exposeErrorDetails ? unexpected?.message || 'Internal Server Error' : 'Internal Server Error',
+        error: 'InternalServerError',
+        ...(options.exposeErrorDetails ? { stack: unexpected?.stack } : {}),
+      };
+    });
+
+  for (const route of routes) registerRoute(app, route);
+
+  app.onStart(async () => {
+    for (const instance of container.resolvedInstances()) {
+      if (typeof (instance as any)?.onApplicationBootstrap === 'function') await (instance as any).onApplicationBootstrap();
+    }
+  });
+  app.onStop(async () => {
+    for (const instance of container.resolvedInstances().reverse()) {
+      if (typeof (instance as any)?.onApplicationShutdown === 'function') await (instance as any).onApplicationShutdown();
+    }
+  });
+
+  appContainers.set(app, container);
+  return app;
+
+  function registerRoute(target: Elysia<any, any, any, any, any, any, any>, route: RouteRecord) {
+    const instance: any = container.get(route.controller);
+    const guards = [...globalGuards, ...route.guards.map((ref) => resolveRef<CanActivate>(container, ref))];
+    const interceptors = [...globalInterceptors, ...route.interceptors.map((ref) => resolveRef<Interceptor>(container, ref))];
+    const resolvers = route.params.map((param) => ({ index: param.index, resolve: compileParam(param) }));
+    const arity = resolvers.reduce((max, r) => Math.max(max, r.index + 1), 0);
+    const at = `${route.controller.name}.${String(route.handlerName)}`;
+    const { access, handler: handlerFn } = route;
+    const routeInfo = { method: route.method.toUpperCase(), path: route.fullPath };
+    const beforeHandle = options.beforeHandle ?? [];
+
+    const handler = async (http: any) => {
+      for (const hook of beforeHandle) await hook(http);
+
+      let user = http.user;
+      if (options.authenticate) {
+        try {
+          user = (await options.authenticate(http)) ?? undefined;
+        } catch (error) {
+          if (access.kind !== 'public') throw error;
+          // Anonymous on a public route, but say so: a broken credential verifier must not go unnoticed
+          if (!(error instanceof HttpError)) logger.warn(`[elyest] authenticate failed on public route ${at}`, { message: (error as Error)?.message });
+          user = undefined;
+        }
+      }
+      http.user = user;
+
+      const context: ExecutionContext = {
+        http,
+        request: http.request,
+        user,
+        route: routeInfo,
+        getClass: () => route.controller as any,
+        getHandler: () => handlerFn,
+      };
+
+      if (access.kind !== 'public' && (user === undefined || user === null)) throw new UnauthorizedError('Authentication required');
+      if (access.kind === 'authorize' && !(await options.authorizer!(user, access.requirement, context))) {
+        throw new ForbiddenError('Insufficient privileges');
+      }
+      for (const guard of guards) {
+        if (!(await guard.canActivate(context))) throw new ForbiddenError('Forbidden');
+      }
+
+      return runWithRequestMemo(async () => {
+        const args = new Array(arity);
+        for (const { index, resolve } of resolvers) args[index] = await resolve(http);
+
+        const call = async () => {
+          const result = await instance[route.handlerName](...args);
+          return route.serialize ? applySerializer(route.serialize, result, http, logger, at) : toPlainResponse(result);
+        };
+        const chain = interceptors.reduceRight<() => Promise<unknown>>(
+          (next, interceptor) => async () => interceptor.intercept(context, next),
+          call,
+        );
+        return chain();
+      });
+    };
+
+    const hook = route.wantsRawBody ? { parse: 'text' as const } : undefined;
+    (target as any)[route.method](route.fullPath, handler, hook);
+  }
+}
