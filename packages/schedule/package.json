@@ -1,0 +1,18 @@
+{
+  "name": "@elyest/schedule",
+  "version": "0.1.0",
+  "description": "Cron, interval and timeout jobs declared with decorators for elyest apps.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/wllamasr/elyest/wiki",
+  "files": ["src"],
+  "engines": { "bun": ">=1.2.0" },
+  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "repository": { "type": "git", "url": "git+https://github.com/wllamasr/elyest.git", "directory": "packages/schedule" },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "keywords": ["elysia", "bun", "elyest", "cron", "schedule", "jobs"],
+  "peerDependencies": { "@elyest/core": "workspace:^" },
+  "devDependencies": { "@elyest/core": "workspace:*", "zod": "^4" }
+}

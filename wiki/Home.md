@@ -37,6 +37,11 @@ Turn on `experimentalDecorators` and `emitDecoratorMetadata` in `tsconfig.json`.
 | `@elyest/core/errors` | The `HttpError` classes alone |
 | `@elyest/config` | Typed, validated configuration: [Config](Config) |
 | `@elyest/typeorm` | TypeORM data sources and repositories: [TypeORM](TypeORM) |
+| `@elyest/auth` | JWT and API key authentication, permission checks, passwords: [Auth](Auth) |
+| `@elyest/cache` | Cache service, memory and Redis stores, HTTP response cache: [Cache](Cache) |
+| `@elyest/schedule` | Cron, interval and timeout jobs: [Scheduling](Scheduling) |
+| `@elyest/events` | In-process events with typed definitions: [Events](Events) |
+| `@elyest/openapi` | OpenAPI 3.1 documents from your controllers: [OpenAPI](OpenAPI) |
 | `@elyest/testing` | Test helpers: [Testing](Testing) |
 | `create-elyest` | `bun create elyest my-api`: [Project Generator](Project-Generator) |
 
@@ -48,7 +53,7 @@ More packages are planned; see [Roadmap](Roadmap).
 
 **Application structure:** [Dependency Injection](Dependency-Injection) · [Modules](Modules) · [Lifecycle Hooks](Lifecycle-Hooks) · [Discovery](Discovery)
 
-**Packages:** [Config](Config) · [TypeORM](TypeORM) · [Testing](Testing) · [Project Generator](Project-Generator)
+**Packages:** [Config](Config) · [TypeORM](TypeORM) · [Auth](Auth) · [Cache](Cache) · [Scheduling](Scheduling) · [Events](Events) · [OpenAPI](OpenAPI) · [Testing](Testing) · [Project Generator](Project-Generator)
 
 **Security:** [HTTP Security](HTTP-Security) · [Security Helpers](Security-Helpers) · [Safe Fetch](Safe-Fetch) · [Webhook Signatures](Webhook-Signatures)
 

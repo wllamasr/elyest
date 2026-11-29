@@ -88,6 +88,25 @@ class ModuleReport {
 
 Use it for introspection and tooling. To find things to act on, prefer the `DiscoveryService` lookups.
 
+## The routes of the app
+
+Every route `createApp` registered is injectable under the `APP_ROUTES` token, in every module. Each entry is a `RouteRecord`: the `controller` class, `handlerName`, `method`, `fullPath` (prefix included), the resolved `access` declaration (the method's, or the class default), the `params` with their schemas, `serialize`, `guards` and `interceptors`. The list is frozen and follows the order the routes were registered in.
+
+```ts
+import { APP_ROUTES, Inject, Injectable, type RouteRecord } from '@elyest/core';
+
+@Injectable()
+class RouteReport {
+  constructor(@Inject(APP_ROUTES) private readonly routes: readonly RouteRecord[]) {}
+
+  publicPaths() {
+    return this.routes.filter((route) => route.access.kind === 'public').map((route) => `${route.method.toUpperCase()} ${route.fullPath}`);
+  }
+}
+```
+
+Use it for tooling that describes the HTTP surface, such as an OpenAPI document or a route listing. It is what [OpenAPI](OpenAPI) reads.
+
 ## Reading route metadata
 
 To read the metadata elyest's own decorators store (routes, access declarations, guards), use `Reflector` and the exported metadata keys; see [Guards and Interceptors](Guards-and-Interceptors#metadata-keys).

@@ -89,6 +89,48 @@ On any other route, the thrown error is the answer. A 401 from `authenticate` is
 
 `authorizer` is required as soon as one route uses `@Authorize`. See the boot checks below.
 
+## Authentication from a module
+
+`authenticate` and `authorizer` are plain functions, so they cannot inject services. When the code that resolves a user needs a provider (a repository, `ConfigService`, a token verifier), provide it under the `AUTHENTICATOR` and `AUTHORIZER` tokens instead. `createApp` then uses those providers and needs no option. [Auth](Auth) does this for you.
+
+```ts
+import {
+  AUTHENTICATOR,
+  AUTHORIZER,
+  Injectable,
+  Module,
+  createApp,
+  type Authenticator,
+  type Authorizer,
+} from '@elyest/core';
+
+@Injectable()
+class SessionAuth implements Authenticator, Authorizer {
+  constructor(private readonly sessions: SessionStore) {}
+
+  authenticate({ cookie }: any) {
+    return this.sessions.find(cookie.session?.value);
+  }
+
+  authorize(user: { roles: string[] }, requirement: unknown) {
+    return user.roles.includes(requirement as string);
+  }
+}
+
+@Module({
+  providers: [SessionStore, SessionAuth, { provide: AUTHENTICATOR, useExisting: SessionAuth }, { provide: AUTHORIZER, useExisting: SessionAuth }],
+  exports: [AUTHENTICATOR, AUTHORIZER],
+  global: true,
+})
+class SessionAuthModule {}
+
+const app = await createApp({ modules: [SessionAuthModule], controllers: [NoteController] });
+```
+
+- `Authenticator` has `authenticate(context)`, with the contract of the `authenticate` option. `Authorizer` has `authorize(user, requirement, context)`, with the contract of `authorizer`.
+- `createApp` looks the tokens up from the root module: provide them from a global module, from a module listed in `modules`, or in the app's `providers`. A module imported only by another module is not seen.
+- Give each one once: an option and a provider for the same token stop the app at boot.
+
 ## Rule trees
 
 `Rule` is `string | { op: 'AND' | 'OR'; rules: Rule[] }`. A string is a leaf, such as a permission name. `And(...rules)` and `Or(...rules)` build the nodes.
@@ -122,8 +164,8 @@ These are `createApp` options (see [Configuration Reference](Configuration-Refer
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `authenticate` | `(context: any) => unknown \| Promise<unknown>` | none | Resolves the principal. `null` or `undefined` means anonymous. |
-| `authorizer` | `(user: any, requirement: unknown, context: ExecutionContext) => boolean \| Promise<boolean>` | none | Judges `@Authorize(requirement)`. Required if any route uses `@Authorize`. |
+| `authenticate` | `(context: any) => unknown \| Promise<unknown>` | none | Resolves the principal. `null` or `undefined` means anonymous. A module can provide `AUTHENTICATOR` instead. |
+| `authorizer` | `(user: any, requirement: unknown, context: ExecutionContext) => boolean \| Promise<boolean>` | none | Judges `@Authorize(requirement)`. Required if any route uses `@Authorize`, unless a module provides `AUTHORIZER`. |
 
 ## Errors and boot checks
 
@@ -131,7 +173,9 @@ These are `createApp` options (see [Configuration Reference](Configuration-Refer
 
 - A route has no access declaration, on the method or on the class. The message says `declares no access control. Add @Public(), @Authenticated() or @Authorize(...)`.
 - A method, or a class, carries more than one access declaration. The message says `declares more than one access rule on the method` (or `class`) and lists them. Keep exactly one. Two `@Authorize` on one method count too; combine them with `And`.
-- A route uses `@Authorize` and `createApp` has no `authorizer`. The message says `uses @Authorize but createApp() has no authorizer`.
+- A route uses `@Authorize` and there is neither an `authorizer` option nor an `AUTHORIZER` provider. The message says `uses @Authorize but createApp() has no authorizer (option or AUTHORIZER provider).`
+- `createApp` has an `authenticate` option and a module provides `AUTHENTICATOR`: `createApp() has an authenticate option and a module provides AUTHENTICATOR; keep one.` The same holds for `authorizer` and `AUTHORIZER`.
+- The provider of `AUTHENTICATOR` has no `authenticate()` method, or the provider of `AUTHORIZER` has no `authorize()` method: `The provider of InjectionToken(elyest:authorizer) has no authorize() method.`
 
 At request time:
 

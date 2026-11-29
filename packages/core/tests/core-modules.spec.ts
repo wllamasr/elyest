@@ -421,6 +421,57 @@ describe('lifecycle hooks', () => {
     expect(closed).toEqual(['connection:boot-failure']);
   });
 
+  it('runs every shutdown hook when one throws, then rejects close() with the error', async () => {
+    const ran: string[] = [];
+
+    @Injectable()
+    class First implements OnModuleDestroy {
+      onModuleDestroy() {
+        ran.push('first');
+      }
+    }
+
+    @Injectable()
+    class Broken implements OnModuleDestroy {
+      constructor(readonly first: First) {}
+      onModuleDestroy() {
+        throw new Error('destroy failed');
+      }
+    }
+
+    @Injectable()
+    class Pool implements OnApplicationShutdown {
+      onApplicationShutdown() {
+        ran.push('pool');
+      }
+    }
+
+    const app = await createApp({ providers: [First, Broken, Pool], logger: silent });
+    await expect(getApplicationContext(app).close()).rejects.toThrow('destroy failed');
+    expect(ran).toEqual(['first', 'pool']);
+  });
+
+  it('rejects close() with an AggregateError when several shutdown hooks throw', async () => {
+    @Injectable()
+    class A implements OnApplicationShutdown {
+      onApplicationShutdown() {
+        throw new Error('a failed');
+      }
+    }
+
+    @Injectable()
+    class B implements OnApplicationShutdown {
+      onApplicationShutdown() {
+        throw new Error('b failed');
+      }
+    }
+
+    const app = await createApp({ providers: [A, B], logger: silent });
+    const error = await getApplicationContext(app).close().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors.map((e: Error) => e.message).sort()).toEqual(['a failed', 'b failed']);
+  });
+
   it('fails createApp when onModuleInit throws', async () => {
     @Injectable()
     class Fails implements OnModuleInit {

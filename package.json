@@ -12,8 +12,13 @@
     "check": "bun run typecheck && bun test && bun run docs:check"
   },
   "devDependencies": {
+    "@elyest/auth": "workspace:*",
+    "@elyest/cache": "workspace:*",
     "@elyest/config": "workspace:*",
     "@elyest/core": "workspace:*",
+    "@elyest/events": "workspace:*",
+    "@elyest/openapi": "workspace:*",
+    "@elyest/schedule": "workspace:*",
     "@elyest/testing": "workspace:*",
     "@elyest/typeorm": "workspace:*",
     "@types/bun": "^1.4.5",

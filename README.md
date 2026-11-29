@@ -58,6 +58,11 @@ A runnable example is in [`examples/basic.ts`](examples/basic.ts) (`bun examples
 | [`@elyest/core`](packages/core) | The framework and its security helpers |
 | [`@elyest/config`](packages/config) | Typed configuration, validated at boot |
 | [`@elyest/typeorm`](packages/typeorm) | TypeORM data sources and repositories as providers |
+| [`@elyest/auth`](packages/auth) | JWT and API key authentication, permission checks |
+| [`@elyest/cache`](packages/cache) | Cache service with memory and Redis stores |
+| [`@elyest/schedule`](packages/schedule) | Cron, interval and timeout jobs |
+| [`@elyest/events`](packages/events) | In-process events and listeners |
+| [`@elyest/openapi`](packages/openapi) | OpenAPI documents from your controllers |
 | [`@elyest/testing`](packages/testing) | Test apps, request client and overrides |
 | [`create-elyest`](packages/create-elyest) | `bun create elyest my-api` |
 

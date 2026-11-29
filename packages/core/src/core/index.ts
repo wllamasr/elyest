@@ -37,3 +37,4 @@ export { ApplicationContext } from './app-context';
 export * from './types';
 export * from './http-security';
 export { createApp, getApplicationContext, type AppOptions } from './create-app';
+export { APP_ROUTES, AUTHENTICATOR, AUTHORIZER } from './tokens';
