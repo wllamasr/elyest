@@ -46,19 +46,33 @@ export class ApplicationContext {
   /** Runs the shutdown hooks once (later calls wait for the first). Called when the app stops; call it yourself in tests that never listen. */
   close(signal?: string): Promise<void> {
     this.closing ??= (async () => {
-      await this.run('onModuleDestroy', true, signal);
-      await this.run('beforeApplicationShutdown', true, signal);
-      await this.run('onApplicationShutdown', true, signal);
+      // Every shutdown hook runs even when an earlier one throws, so one failing provider cannot keep timers or connections open
+      const errors: unknown[] = [];
+      await this.run('onModuleDestroy', true, signal, errors);
+      await this.run('beforeApplicationShutdown', true, signal, errors);
+      await this.run('onApplicationShutdown', true, signal, errors);
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) throw new AggregateError(errors, `${errors.length} shutdown hooks failed`);
     })();
     return this.closing;
   }
 
-  private async run(hook: Hook, reverse: boolean, signal?: string): Promise<void> {
+  /** Runs `hook` on every instance; with `errors`, a failing hook is recorded there and the others still run. */
+  private async run(hook: Hook, reverse: boolean, signal?: string, errors?: unknown[]): Promise<void> {
     const instances = instancesInOrder(this.graph.nodes);
     if (reverse) instances.reverse();
     for (const instance of instances) {
       const fn = (instance as Record<string, unknown>)[hook];
-      if (typeof fn === 'function') await fn.call(instance, signal);
+      if (typeof fn !== 'function') continue;
+      if (!errors) {
+        await fn.call(instance, signal);
+        continue;
+      }
+      try {
+        await fn.call(instance, signal);
+      } catch (error) {
+        errors.push(error);
+      }
     }
   }
 }

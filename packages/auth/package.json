@@ -1,0 +1,19 @@
+{
+  "name": "@elyest/auth",
+  "version": "0.1.0",
+  "description": "Authentication strategies (JWT, API keys) and a permission authorizer for elyest apps.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/wllamasr/elyest/wiki",
+  "files": ["src"],
+  "engines": { "bun": ">=1.2.0" },
+  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "repository": { "type": "git", "url": "git+https://github.com/wllamasr/elyest.git", "directory": "packages/auth" },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "keywords": ["elysia", "bun", "elyest", "auth", "jwt", "api-key"],
+  "dependencies": { "jose": "^6.2.18" },
+  "peerDependencies": { "@elyest/core": "workspace:^" },
+  "devDependencies": { "@elyest/core": "workspace:*", "zod": "^4" }
+}

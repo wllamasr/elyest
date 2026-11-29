@@ -60,3 +60,13 @@ export interface Logger {
   error(message: string, meta?: unknown): void;
   warn(message: string, meta?: unknown): void;
 }
+
+/** Resolves the principal of a request; what the `AUTHENTICATOR` token provides. Same contract as the `authenticate` option of `createApp`. */
+export interface Authenticator {
+  authenticate(context: any): unknown | Promise<unknown>;
+}
+
+/** Judges `@Authorize(requirement)`; what the `AUTHORIZER` token provides. Same contract as the `authorizer` option of `createApp`. */
+export interface Authorizer {
+  authorize(user: any, requirement: unknown, context: ExecutionContext): boolean | Promise<boolean>;
+}

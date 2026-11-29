@@ -5,7 +5,7 @@ import { createBodyLimits, type BodyLimitOptions } from '../security/body-limit'
 import { createCsrfGuard, type CsrfOptions } from '../security/csrf';
 import { runWithRequestMemo } from '../utils/request-memo';
 import { ApplicationContext } from './app-context';
-import type { Constructor, Container, Provider } from './container';
+import { tokenName, type Constructor, type Container, type Provider, type Token } from './container';
 import type { GuardRef, InterceptorRef, ModuleImport } from './decorators';
 import { DiscoveryService } from './discovery';
 import { corsHeaders, corsPreflight, securityHeaders, withHeaders, type CorsOptions, type SecurityHeadersOptions } from './http-security';
@@ -13,7 +13,8 @@ import { MODULE_GRAPH, applyOverrides, buildModuleGraph } from './modules';
 import { Reflector } from './reflector';
 import { BootError, collectRoutes, type RouteRecord } from './routes';
 import { applySerializer, compileParam, toPlainResponse } from './serialize';
-import type { CanActivate, ExecutionContext, Interceptor, Logger } from './types';
+import { APP_ROUTES, AUTHENTICATOR, AUTHORIZER } from './tokens';
+import type { Authenticator, Authorizer, CanActivate, ExecutionContext, Interceptor, Logger } from './types';
 
 export interface AppOptions {
   /** Root modules (classes or dynamic modules); their imports are walked once each. */
@@ -28,9 +29,10 @@ export interface AppOptions {
   /**
    * Resolves the principal of a request (from a cookie, a bearer token...). Return `null`/`undefined` for anonymous.
    * On a `@Public()` route a thrown error is treated as anonymous, so a stale credential never locks a public page.
+   * A module can provide `AUTHENTICATOR` instead; giving both is a boot error.
    */
   authenticate?: (context: any) => unknown | Promise<unknown>;
-  /** Judges `@Authorize(requirement)`. Required as soon as one route uses `@Authorize` (checked at boot). `false` is a 403. */
+  /** Judges `@Authorize(requirement)`. Required as soon as one route uses `@Authorize` (checked at boot), unless a module provides `AUTHORIZER`. `false` is a 403. */
   authorizer?: (user: any, requirement: unknown, context: ExecutionContext) => boolean | Promise<boolean>;
 
   /** Run on every route, before class and method guards. */
@@ -109,16 +111,32 @@ async function buildApp(options: AppOptions, booting: { context?: ApplicationCon
   applyOverrides(graph, options.overrides ?? []);
 
   const routes = collectRoutes(graph.nodes.flatMap((node) => node.controllers));
-  if (!options.authorizer) {
+  graph.root.container.register({ provide: APP_ROUTES, useValue: Object.freeze([...routes]) });
+  graph.root.exportTokens.add(APP_ROUTES);
+
+  const rootContainer = graph.root.container;
+  // The authenticator and the authorizer come from the createApp options or from a module (AUTHENTICATOR / AUTHORIZER), never both
+  const authenticatorFromDi = rootContainer.isVisible(AUTHENTICATOR);
+  const authorizerFromDi = rootContainer.isVisible(AUTHORIZER);
+  if (options.authenticate && authenticatorFromDi) {
+    throw new BootError('createApp() has an authenticate option and a module provides AUTHENTICATOR; keep one.');
+  }
+  if (options.authorizer && authorizerFromDi) {
+    throw new BootError('createApp() has an authorizer option and a module provides AUTHORIZER; keep one.');
+  }
+  if (!options.authorizer && !authorizerFromDi) {
     const needing = routes.find((route) => route.access.kind === 'authorize');
     if (needing) {
-      throw new BootError(`${needing.controller.name}.${String(needing.handlerName)} uses @Authorize but createApp() has no authorizer.`);
+      throw new BootError(
+        `${needing.controller.name}.${String(needing.handlerName)} uses @Authorize but createApp() has no authorizer (option or AUTHORIZER provider).`,
+      );
     }
   }
 
   // Resolve every module's providers now, imported modules first: a missing provider or a cycle is a boot failure
   for (const node of graph.nodes) await node.container.init();
-  const rootContainer = graph.root.container;
+  const authenticate = options.authenticate ?? (authenticatorFromDi ? await diHook<Authenticator>(AUTHENTICATOR, 'authenticate') : undefined);
+  const authorizer = options.authorizer ?? (authorizerFromDi ? await diHook<Authorizer>(AUTHORIZER, 'authorize') : undefined);
   const globalGuards = await Promise.all((options.guards ?? []).map((ref) => resolveRef<CanActivate>(rootContainer, ref)));
   const globalInterceptors = await Promise.all((options.interceptors ?? []).map((ref) => resolveRef<Interceptor>(rootContainer, ref)));
   const routeDeps = new Map<RouteRecord, { guards: CanActivate[]; interceptors: Interceptor[] }>();
@@ -212,6 +230,14 @@ async function buildApp(options: AppOptions, booting: { context?: ApplicationCon
   await context.init();
   return app;
 
+  /** The method `method` of the instance provided under `token`, bound to it; a provider without that method is a boot error. */
+  async function diHook<T extends object>(token: Token<T>, method: string): Promise<(...args: any[]) => any> {
+    const instance = (await rootContainer.getAsync(token)) as Record<string, unknown>;
+    const fn = instance?.[method];
+    if (typeof fn !== 'function') throw new BootError(`The provider of ${tokenName(token)} has no ${method}() method.`);
+    return fn.bind(instance);
+  }
+
   function registerRoute(target: Elysia<any, any, any, any, any, any, any>, route: RouteRecord) {
     const instance: any = graph.moduleOf(route.controller).container.get(route.controller);
     const deps = routeDeps.get(route)!;
@@ -228,9 +254,9 @@ async function buildApp(options: AppOptions, booting: { context?: ApplicationCon
       for (const hook of beforeHandle) await hook(http);
 
       let user = http.user;
-      if (options.authenticate) {
+      if (authenticate) {
         try {
-          user = (await options.authenticate(http)) ?? undefined;
+          user = (await authenticate(http)) ?? undefined;
         } catch (error) {
           if (access.kind !== 'public') throw error;
           // Anonymous on a public route, but say so: a broken credential verifier must not go unnoticed
@@ -250,7 +276,7 @@ async function buildApp(options: AppOptions, booting: { context?: ApplicationCon
       };
 
       if (access.kind !== 'public' && (user === undefined || user === null)) throw new UnauthorizedError('Authentication required');
-      if (access.kind === 'authorize' && !(await options.authorizer!(user, access.requirement, context))) {
+      if (access.kind === 'authorize' && !(await authorizer!(user, access.requirement, context))) {
         throw new ForbiddenError('Insufficient privileges');
       }
       for (const guard of guards) {

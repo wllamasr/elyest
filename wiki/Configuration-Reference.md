@@ -24,8 +24,8 @@ When wiring is wrong (a route with no access declaration, a missing provider, a 
 | `controllers` | `Constructor[]` | `[]` | Controllers outside any module. They can inject app-level providers and what the root modules export. See [Controllers and Routes](Controllers-and-Routes) and [Modules](Modules). |
 | `providers` | `Provider[]` | `[]` | App-level providers, held by a global root module. Every module can inject them. `Reflector` and `DiscoveryService` are always there. See [Dependency Injection](Dependency-Injection). |
 | `overrides` | `Provider[]` | `[]` | Replace a provider wherever it is registered, or add it to the root module. For test doubles. See [Testing](Testing). |
-| `authenticate` | `(context: any) => unknown \| Promise<unknown>` | none | Resolves the principal of a request. `null` or `undefined` is anonymous. A throw on a `@Public()` route is treated as anonymous. See [Access Control](Access-Control#authenticate). |
-| `authorizer` | `(user: any, requirement: unknown, context: ExecutionContext) => boolean \| Promise<boolean>` | none | Judges `@Authorize(requirement)`. Required if any route uses `@Authorize`. `false` is a 403. See [Access Control](Access-Control#authorizer). |
+| `authenticate` | `(context: any) => unknown \| Promise<unknown>` | none | Resolves the principal of a request. `null` or `undefined` is anonymous. A throw on a `@Public()` route is treated as anonymous. A module can provide `AUTHENTICATOR` instead. See [Access Control](Access-Control#authenticate). |
+| `authorizer` | `(user: any, requirement: unknown, context: ExecutionContext) => boolean \| Promise<boolean>` | none | Judges `@Authorize(requirement)`. Required if any route uses `@Authorize`, unless a module provides `AUTHORIZER`. `false` is a 403. See [Access Control](Access-Control#authorizer). |
 | `guards` | `GuardRef[]` | `[]` | Run on every route, before class and method guards. See [Guards and Interceptors](Guards-and-Interceptors#global-guards-and-interceptors). |
 | `interceptors` | `InterceptorRef[]` | `[]` | Wrap every route, outside class and method interceptors. See [Guards and Interceptors](Guards-and-Interceptors#global-guards-and-interceptors). |
 | `beforeHandle` | `Array<(context: any) => unknown \| Promise<unknown>>` | `[]` | Run on every route before `authenticate` and the access check. Throw an `HttpError` to refuse, as a rate limiter does. See [Request Pipeline](Request-Pipeline) and [Security Helpers](Security-Helpers#rate-limiting). |
@@ -77,7 +77,7 @@ It throws `Error('This app was not created by elyest createApp()')` for any othe
 | Cause | Where it is explained |
 | --- | --- |
 | A route has no access declaration, or has two | [Access Control](Access-Control#errors-and-boot-checks) |
-| `@Authorize` is used and `authorizer` is not set | [Access Control](Access-Control#errors-and-boot-checks) |
+| `@Authorize` is used and there is no `authorizer` option or `AUTHORIZER` provider, or an option and a provider are both given | [Access Control](Access-Control#errors-and-boot-checks) |
 | Duplicate route, `..` in a path, `@RawBody` with `@Body`, `@UploadLimit` with `bodyLimit: false`, a controller without `@Controller()` | [Controllers and Routes](Controllers-and-Routes#errors-and-boot-checks) |
 | A provider, guard or interceptor cannot be resolved, or there is a dependency cycle | [Dependency Injection](Dependency-Injection#errors-and-boot-checks) |
 | A hook in `onModuleInit` or `onApplicationBootstrap` throws | [Lifecycle Hooks](Lifecycle-Hooks) |

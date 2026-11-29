@@ -51,12 +51,12 @@ Internal refactors with no visible effect need no documentation change.
 | `Project-Generator.md` | `create-elyest`: options, generated layout, programmatic API |
 | `Controllers-and-Routes.md` | `@Controller`, route and parameter decorators, `createParamDecorator` |
 | `Request-Pipeline.md` | The order of every step of a request |
-| `Access-Control.md` | `@Public`, `@Authenticated`, `@Authorize`, `authenticate`, `authorizer`, rule trees |
+| `Access-Control.md` | `@Public`, `@Authenticated`, `@Authorize`, `authenticate`, `authorizer`, `AUTHENTICATOR`/`AUTHORIZER`, rule trees |
 | `Validation-and-Serialization.md` | Schemas on parameters, `@Serialize`, validation errors |
 | `Dependency-Injection.md` | Container, providers, tokens, scopes, async providers |
 | `Modules.md` | `@Module`, imports and exports, global and dynamic modules |
 | `Lifecycle-Hooks.md` | Init and shutdown hooks and their order |
-| `Discovery.md` | `DiscoveryService` and building decorator-driven modules |
+| `Discovery.md` | `DiscoveryService`, `MODULE_GRAPH`, `APP_ROUTES` and building decorator-driven modules |
 | `Guards-and-Interceptors.md` | Guards, interceptors, `SetMetadata`, `Reflector` |
 | `Error-Handling.md` | `HttpError` classes and the error answer shape |
 | `HTTP-Security.md` | CORS, security headers, CSRF, body limits |
@@ -67,6 +67,11 @@ Internal refactors with no visible effect need no documentation change.
 | `Configuration-Reference.md` | Every `createApp` option |
 | `Config.md` | `@elyest/config`: `ConfigModule`, `ConfigService`, namespaces |
 | `TypeORM.md` | `@elyest/typeorm`: data sources, repositories, transactions |
+| `Auth.md` | `@elyest/auth`: `AuthModule`, strategies, `JwtService`, API keys, passwords |
+| `Cache.md` | `@elyest/cache`: `CacheModule`, `CacheService`, stores, HTTP response cache |
+| `Scheduling.md` | `@elyest/schedule`: cron syntax, `@Cron`/`@Interval`/`@Timeout`, `SchedulerRegistry` |
+| `Events.md` | `@elyest/events`: `defineEvent`, `@OnEvent`, `EventBus` |
+| `OpenAPI.md` | `@elyest/openapi`: generated documents, decorators, serving |
 | `Testing.md` | `@elyest/testing` and testing apps and providers by hand |
 | `Roadmap.md` | Planned packages and phases |
 | `Contributing.md` | Development workflow and these documentation rules |
