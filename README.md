@@ -63,6 +63,8 @@ A runnable example is in [`examples/basic.ts`](examples/basic.ts) (`bun examples
 | [`@elyest/schedule`](packages/schedule) | Cron, interval and timeout jobs |
 | [`@elyest/events`](packages/events) | In-process events and listeners |
 | [`@elyest/openapi`](packages/openapi) | OpenAPI documents from your controllers |
+| [`@elyest/bullmq`](packages/bullmq) | Background job queues on BullMQ |
+| [`@elyest/microservices`](packages/microservices) | Signed messages and events between services |
 | [`@elyest/testing`](packages/testing) | Test apps, request client and overrides |
 | [`create-elyest`](packages/create-elyest) | `bun create elyest my-api` |
 

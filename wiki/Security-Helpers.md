@@ -202,6 +202,26 @@ assertStrongSecrets(process.env, {
 
 The error message lists the names of the offending variables, never their values.
 
+### Signing keys
+
+A key that signs or verifies (an HMAC, a JWT `HS*` secret, a message signature) must be random bytes, not just long. `signingKeyProblem(key, minBytes = 32)` takes a string or a `Uint8Array` and returns why the key is unfit, or `undefined` when it is fine:
+
+| Answer | When |
+| --- | --- |
+| `the key must have at least 32 bytes` | Fewer than `minBytes` bytes. |
+| `the key is a pattern, not random bytes` | Blank, or fewer than 8 distinct byte values (repeated characters, zeros). |
+| `the key is a placeholder value` | A known placeholder such as `your-secret-key-change-in-production`. |
+
+```ts
+import { BootError } from '@elyest/core';
+import { signingKeyProblem } from '@elyest/core/security';
+
+const problem = signingKeyProblem(settings.signingKey);
+if (problem) throw new BootError(`signingKey: ${problem}`);
+```
+
+The answer never contains the key. [Auth](Auth) and [Microservices](Microservices) refuse weak keys with it at boot.
+
 ## Sealed secrets
 
 `createSecretSealer(options: SealerOptions): SecretSealer` protects credentials your app keeps on someone's behalf, such as a customer's API token. The envelope is `v1:<keyId>:<nonce>:<ciphertext+tag>` (AES-256-GCM, with a key derived per key id). It supports key rotation and binds each secret to its owner.

@@ -2,7 +2,7 @@ import { createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto';
 import { createRemoteJWKSet, customFetch, errors, jwtVerify, SignJWT, type JWK, type JWTPayload, type JWTVerifyGetKey } from 'jose';
 import { BootError } from '@elyest/core';
 import { HttpError } from '@elyest/core/errors';
-import { findSecretProblems } from '@elyest/core/security';
+import { signingKeyProblem } from '@elyest/core/security';
 import { invalidCredential, readHeader, type AuthStrategy } from './strategy';
 
 /** A key as the options accept it: a PEM string, a Node `KeyObject`, a `CryptoKey`, a JWK, or raw bytes. */
@@ -31,20 +31,11 @@ function checkAlgorithms(where: string, algorithms: string[], family: 'hmac' | '
 function secretBytes(where: string, secret: string | Uint8Array): Uint8Array {
   const weak = () =>
     new BootError(`${where}: secret is too weak (use at least 32 random bytes with varied values; generate one with: openssl rand -base64 48)`);
-  let bytes: Uint8Array;
-  let text: string;
-  if (secret instanceof Uint8Array) {
-    bytes = secret;
-    text = new TextDecoder().decode(secret);
-  } else if (typeof secret === 'string') {
-    bytes = encoder.encode(secret);
-    text = secret;
-  } else {
+  if (!(secret instanceof Uint8Array) && typeof secret !== 'string') {
     throw new TypeError(`${where}: secret must be a string or a Uint8Array`);
   }
-  if (bytes.byteLength < 32 || text.trim() === '' || new Set(bytes).size < 8) throw weak();
-  if (findSecretProblems({ secret: text }, { required: ['secret'], minLength: 1 }).length > 0) throw weak();
-  return bytes;
+  if (signingKeyProblem(secret) !== undefined) throw weak();
+  return secret instanceof Uint8Array ? secret : encoder.encode(secret);
 }
 
 function toKey(where: string, key: JwtKey, kind: 'public' | 'private'): Exclude<JwtKey, string> {

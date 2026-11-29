@@ -19,6 +19,20 @@ bun install
 | `bun run docs:check` | Fails when a runtime export of a package is not mentioned in the wiki, or when a link between wiki pages points to a missing page or heading. |
 | `bun run check` | All three. It must pass before every commit, and CI runs it on every pull request. |
 
+### Tests that need Redis
+
+Some tests of `@elyest/bullmq` and `@elyest/microservices` talk to a real Redis. They read its URL from `ELYEST_TEST_REDIS_URL`. When the variable is unset, they are skipped and the run prints a warning that says so; everything else still runs. CI sets it and starts a Redis service, so a pull request runs them all.
+
+To run them locally, start a throwaway Redis and point the tests at it:
+
+```sh
+docker run -d --rm --name elyest-test-redis -p 127.0.0.1:6391:6379 redis:7-alpine
+ELYEST_TEST_REDIS_URL=redis://127.0.0.1:6391 bun test
+docker stop elyest-test-redis
+```
+
+Use a Redis that holds nothing you need. The tests only delete keys under their own random prefixes, but they create and remove queues and lists while they run.
+
 ## Rules
 
 - **English only.** Code comments, JSDoc, test names, error and log messages, commit messages, pull requests and documentation.

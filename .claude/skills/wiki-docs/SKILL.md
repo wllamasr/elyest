@@ -72,8 +72,10 @@ Internal refactors with no visible effect need no documentation change.
 | `Scheduling.md` | `@elyest/schedule`: cron syntax, `@Cron`/`@Interval`/`@Timeout`, `SchedulerRegistry` |
 | `Events.md` | `@elyest/events`: `defineEvent`, `@OnEvent`, `EventBus` |
 | `OpenAPI.md` | `@elyest/openapi`: generated documents, decorators, serving |
+| `Queues.md` | `@elyest/bullmq`: `BullModule`, queues, typed jobs, processors |
+| `Microservices.md` | `@elyest/microservices`: message and event handlers, clients, transports, signing |
 | `Testing.md` | `@elyest/testing` and testing apps and providers by hand |
-| `Roadmap.md` | Planned packages and phases |
+| `Roadmap.md` | Available packages and what may come next |
 | `Contributing.md` | Development workflow and these documentation rules |
 
 Keep this map in sync when pages are added or renamed.
