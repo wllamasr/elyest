@@ -3,12 +3,25 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "elyest",
+      "name": "elyest-monorepo",
+      "devDependencies": {
+        "@elyest/core": "workspace:*",
+        "bun-types": "^1.4.5",
+        "elysia": "^1.4.32",
+        "reflect-metadata": "^0.2.2",
+        "typescript": "^7.0.2",
+        "zod": "^4",
+      },
+    },
+    "packages/core": {
+      "name": "@elyest/core",
+      "version": "0.1.0",
       "dependencies": {
         "reflect-metadata": "^0.2.2",
       },
       "devDependencies": {
         "bun-types": "^1.4.5",
+        "elysia": "^1.4.32",
         "typescript": "^7.0.2",
         "zod": "^4",
       },
@@ -19,6 +32,8 @@
   },
   "packages": {
     "@borewit/text-codec": ["@borewit/text-codec@0.2.3", "", {}, "sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw=="],
+
+    "@elyest/core": ["@elyest/core@workspace:packages/core"],
 
     "@sinclair/typebox": ["@sinclair/typebox@0.34.52", "", {}, "sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw=="],
 

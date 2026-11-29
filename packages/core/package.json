@@ -1,0 +1,37 @@
+{
+  "name": "@elyest/core",
+  "version": "0.1.0",
+  "description": "Decorator-based controllers, modular dependency injection and a secure-by-default HTTP pipeline on top of Elysia and Bun.",
+  "type": "module",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/wllamasr/elyest.git", "directory": "packages/core" },
+  "homepage": "https://github.com/wllamasr/elyest/wiki",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./security": "./src/security/index.ts",
+    "./net": "./src/net/index.ts",
+    "./webhooks": "./src/webhooks/index.ts",
+    "./errors": "./src/errors/index.ts"
+  },
+  "files": ["src"],
+  "engines": { "bun": ">=1.2.0" },
+  "keywords": ["elysia", "bun", "decorators", "dependency-injection", "controllers", "framework"],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "elysia": "^1.4.30"
+  },
+  "dependencies": {
+    "reflect-metadata": "^0.2.2"
+  },
+  "devDependencies": {
+    "bun-types": "^1.4.5",
+    "elysia": "^1.4.32",
+    "typescript": "^7.0.2",
+    "zod": "^4"
+  }
+}

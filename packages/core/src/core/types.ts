@@ -31,14 +31,29 @@ export interface Interceptor {
   intercept(context: ExecutionContext, next: () => Promise<unknown>): unknown | Promise<unknown>;
 }
 
-/** Called once the app starts listening. */
+/** Called once every provider of every module exists, imported modules first. Open connections and register handlers here. */
+export interface OnModuleInit {
+  onModuleInit(): void | Promise<void>;
+}
+
+/** Called after every `onModuleInit`, before `createApp` returns. */
 export interface OnApplicationBootstrap {
   onApplicationBootstrap(): void | Promise<void>;
 }
 
-/** Called when the app stops. */
+/** First shutdown hook (reverse init order): stop taking new work. */
+export interface OnModuleDestroy {
+  onModuleDestroy(signal?: string): void | Promise<void>;
+}
+
+/** Second shutdown hook, after every `onModuleDestroy`. */
+export interface BeforeApplicationShutdown {
+  beforeApplicationShutdown(signal?: string): void | Promise<void>;
+}
+
+/** Last shutdown hook: close connections. */
 export interface OnApplicationShutdown {
-  onApplicationShutdown(): void | Promise<void>;
+  onApplicationShutdown(signal?: string): void | Promise<void>;
 }
 
 export interface Logger {
