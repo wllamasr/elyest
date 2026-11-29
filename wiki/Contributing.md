@@ -24,7 +24,7 @@ bun install
 - **English only.** Code comments, JSDoc, test names, error and log messages, commit messages, pull requests and documentation.
 - **Documentation ships with the change.** Anything a user can touch (an export, a decorator, a `createApp` option, a default, an error, a boot check) is documented in `wiki/` in the same commit. A change without its documentation is not done.
 - **Never edit the wiki on github.com.** The `wiki/` folder is the source; a workflow publishes it on every push to `main` and overwrites manual edits.
-- **No `process.env` inside packages.** Helpers receive their configuration explicitly, from the application.
+- **No `process.env` inside packages.** Helpers receive their configuration explicitly, from the application. The project templates of `create-elyest` are application code, so the generated `main.ts` reads `process.env` and passes it in.
 - **Fail at boot.** A secure default whose wiring is wrong makes `createApp` reject; it never waits for the first request.
 - **Tests with behaviour.** New behaviour comes with tests in the package's `tests/` folder.
 
@@ -39,5 +39,7 @@ bun install
 ## Adding a package
 
 1. Create `packages/<name>` with its `package.json` (`@elyest/<name>`), `src/`, `tests/` and a `tsconfig.json` extending `../../tsconfig.base.json`.
-2. List its entry points in `exports`; `docs:check` reads them to find the exports to document.
-3. Add its pages to `wiki/`, the sidebar and [Roadmap](Roadmap).
+2. List its entry points in `exports`; `docs:check` imports them to find the exports to document, so importing an entry point must have no side effects (a command-line tool keeps its `bin` file out of `exports` and runs only under `import.meta.main`).
+3. Add it to the root `package.json` `devDependencies` as `workspace:*` and run `bun install`.
+4. Peer-depend on `@elyest/core` (`workspace:^`) rather than depending on it, so an app has one copy of the core.
+5. Add its pages to `wiki/`, the sidebar, [Home](Home) and [Roadmap](Roadmap).

@@ -7,12 +7,15 @@ elyest grows as a set of `@elyest/*` packages around `@elyest/core`. Each packag
 | Package | What it gives you |
 | --- | --- |
 | `@elyest/core` | Controllers and routes, dependency injection, modules (dynamic and global), lifecycle hooks, discovery, the secure-by-default request pipeline, and the security, safe-fetch and webhook helpers. |
+| `@elyest/config` | Typed configuration validated at boot, with namespaces. See [Config](Config). |
+| `@elyest/typeorm` | TypeORM data sources and repositories as providers, closed on shutdown. See [TypeORM](TypeORM). |
+| `@elyest/testing` | Test apps with a request client, fluent overrides and recorded logs. See [Testing](Testing). |
+| `create-elyest` | `bun create elyest`: a new project with config, health check, tests and an optional database. See [Project Generator](Project-Generator). |
 
 ## Planned
 
 | Phase | Packages | Goal |
 | --- | --- | --- |
-| 1 | `@elyest/config`, `@elyest/typeorm`, `@elyest/testing`, `create-elyest` | Everything needed to build a real API: typed configuration, a database, test helpers and a project generator. |
 | 2 | `@elyest/auth`, `@elyest/cache`, `@elyest/schedule`, `@elyest/events`, `@elyest/openapi` | Authentication strategies, caching, scheduled jobs, in-process events and generated OpenAPI documents. |
 | 3 | `@elyest/bullmq`, `@elyest/microservices` | Background queues and transports between services. |
 

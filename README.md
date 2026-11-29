@@ -39,7 +39,8 @@ app.listen(3000);
 ## Install
 
 ```sh
-bun add @elyest/core elysia
+bun create elyest my-api        # a new project
+bun add @elyest/core elysia     # or add elyest to an existing one
 ```
 
 Enable `experimentalDecorators` and `emitDecoratorMetadata` in `tsconfig.json`.
@@ -55,6 +56,10 @@ A runnable example is in [`examples/basic.ts`](examples/basic.ts) (`bun examples
 | Package | Description |
 | --- | --- |
 | [`@elyest/core`](packages/core) | The framework and its security helpers |
+| [`@elyest/config`](packages/config) | Typed configuration, validated at boot |
+| [`@elyest/typeorm`](packages/typeorm) | TypeORM data sources and repositories as providers |
+| [`@elyest/testing`](packages/testing) | Test apps, request client and overrides |
+| [`create-elyest`](packages/create-elyest) | `bun create elyest my-api` |
 
 ## Development
 

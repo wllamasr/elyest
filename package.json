@@ -2,7 +2,9 @@
   "name": "elyest-monorepo",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -10,10 +12,17 @@
     "check": "bun run typecheck && bun test && bun run docs:check"
   },
   "devDependencies": {
+    "@elyest/config": "workspace:*",
     "@elyest/core": "workspace:*",
+    "@elyest/testing": "workspace:*",
+    "@elyest/typeorm": "workspace:*",
+    "@types/bun": "^1.4.5",
     "bun-types": "^1.4.5",
+    "create-elyest": "workspace:*",
     "elysia": "^1.4.32",
     "reflect-metadata": "^0.2.2",
+    "sql.js": "^1.17.0",
+    "typeorm": "^1.1.3",
     "typescript": "^7.0.2",
     "zod": "^4"
   }

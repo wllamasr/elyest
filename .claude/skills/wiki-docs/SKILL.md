@@ -48,6 +48,7 @@ Internal refactors with no visible effect need no documentation change.
 | --- | --- |
 | `Home.md` | What elyest is, install, links to every topic |
 | `Getting-Started.md` | First app end to end |
+| `Project-Generator.md` | `create-elyest`: options, generated layout, programmatic API |
 | `Controllers-and-Routes.md` | `@Controller`, route and parameter decorators, `createParamDecorator` |
 | `Request-Pipeline.md` | The order of every step of a request |
 | `Access-Control.md` | `@Public`, `@Authenticated`, `@Authorize`, `authenticate`, `authorizer`, rule trees |
@@ -64,7 +65,9 @@ Internal refactors with no visible effect need no documentation change.
 | `Webhook-Signatures.md` | Signing and verifying webhooks |
 | `Request-Memo.md` | Per-request memoisation |
 | `Configuration-Reference.md` | Every `createApp` option |
-| `Testing.md` | Testing apps and providers |
+| `Config.md` | `@elyest/config`: `ConfigModule`, `ConfigService`, namespaces |
+| `TypeORM.md` | `@elyest/typeorm`: data sources, repositories, transactions |
+| `Testing.md` | `@elyest/testing` and testing apps and providers by hand |
 | `Roadmap.md` | Planned packages and phases |
 | `Contributing.md` | Development workflow and these documentation rules |
 

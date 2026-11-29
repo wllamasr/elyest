@@ -84,5 +84,6 @@ Use it in scripts and tests. Inside the app, inject what you need instead.
 ## Errors and boot checks
 
 - An error thrown by `onModuleInit` or `onApplicationBootstrap` makes `createApp` reject with that error. The server never starts half-initialised.
+- When `createApp` fails after some providers were built (a later provider's factory rejects, a hook throws, a boot check fails), the shutdown hooks of the providers built so far run with the signal `'boot-failure'` before the promise rejects. An open database connection is closed instead of leaking. Errors from those hooks are logged; the original error is the one you receive.
 - An error thrown by a shutdown hook rejects `close()` and stops the remaining hooks, so handle errors in shutdown hooks you want to be best effort.
 - `getApplicationContext(app)` throws `This app was not created by elyest createApp()` for any other Elysia instance.

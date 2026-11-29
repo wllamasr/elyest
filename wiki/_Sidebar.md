@@ -2,6 +2,7 @@
 
 **Start**
 - [Getting Started](Getting-Started)
+- [Project Generator](Project-Generator)
 - [Configuration Reference](Configuration-Reference)
 
 **Building an API**
@@ -18,6 +19,11 @@
 - [Lifecycle Hooks](Lifecycle-Hooks)
 - [Discovery](Discovery)
 
+**Packages**
+- [Config](Config)
+- [TypeORM](TypeORM)
+- [Testing](Testing)
+
 **Security**
 - [HTTP Security](HTTP-Security)
 - [Security Helpers](Security-Helpers)
@@ -26,7 +32,6 @@
 
 **Utilities**
 - [Request Memo](Request-Memo)
-- [Testing](Testing)
 
 **Project**
 - [Roadmap](Roadmap)
