@@ -18,8 +18,8 @@ import {
   Serialize,
   createApp,
   evaluateRule,
-} from '../src';
-import { MemoryRateLimitStore, createRateLimiter } from '../src/security';
+} from '@elyest/core';
+import { MemoryRateLimitStore, createRateLimiter } from '@elyest/core/security';
 
 interface User {
   id: string;
@@ -76,7 +76,7 @@ class AppModule {}
 
 const limiter = createRateLimiter({ store: new MemoryRateLimitStore(), keySalt: 'replace-with-a-random-secret' });
 
-const app = createApp({
+const app = await createApp({
   modules: [AppModule],
   // Demo only: a real app verifies a session cookie or a signed token here
   authenticate: (ctx): User | null => {

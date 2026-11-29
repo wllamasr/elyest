@@ -28,7 +28,7 @@ import {
   createApp,
   createParamDecorator,
   evaluateRule,
-  getContainer,
+  getApplicationContext,
   type CanActivate,
   type ExecutionContext,
   type Interceptor,
@@ -111,48 +111,48 @@ const baseApp = () => createApp({ controllers: [ItemsController], authenticate, 
 
 describe('createApp: access control', () => {
   it('serves a public route', async () => {
-    const res = await baseApp().handle(req('/items/7?expand=yes'));
+    const res = await (await baseApp()).handle(req('/items/7?expand=yes'));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ id: '7', expand: 'yes' });
   });
 
   it('answers 401 on an authenticated route without a principal', async () => {
-    const res = await baseApp().handle(req('/items/me'));
+    const res = await (await baseApp()).handle(req('/items/me'));
     expect(res.status).toBe(401);
     expect(((await res.json()) as any).error).toBe('UnauthorizedError');
   });
 
   it('injects the principal', async () => {
-    const res = await baseApp().handle(req('/items/me', { headers: { authorization: 'Bearer u1' } }));
+    const res = await (await baseApp()).handle(req('/items/me', { headers: { authorization: 'Bearer u1' } }));
     expect(await res.json()).toEqual({ id: 'u1' });
   });
 
   it('treats a failing credential on a public route as anonymous', async () => {
-    const res = await baseApp().handle(req('/items/greeting', { headers: { authorization: 'Bearer expired' } }));
+    const res = await (await baseApp()).handle(req('/items/greeting', { headers: { authorization: 'Bearer expired' } }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ hello: 'anonymous' });
   });
 
   it('propagates a failing credential on a protected route', async () => {
-    const res = await baseApp().handle(req('/items/me', { headers: { authorization: 'Bearer expired' } }));
+    const res = await (await baseApp()).handle(req('/items/me', { headers: { authorization: 'Bearer expired' } }));
     expect(res.status).toBe(401);
     expect(((await res.json()) as any).message).toBe('Token expired');
   });
 
   it('evaluates @Authorize with the authorizer: 403 when it says no', async () => {
-    const forbidden = await baseApp().handle(json('/items', { name: 'abc' }, { headers: { authorization: 'Bearer u1' } }));
+    const forbidden = await (await baseApp()).handle(json('/items', { name: 'abc' }, { headers: { authorization: 'Bearer u1' } }));
     expect(forbidden.status).toBe(403);
-    const allowed = await baseApp().handle(json('/items', { name: 'abc' }, { headers: { authorization: 'Bearer admin' } }));
+    const allowed = await (await baseApp()).handle(json('/items', { name: 'abc' }, { headers: { authorization: 'Bearer admin' } }));
     expect(allowed.status).toBe(200);
     expect(await allowed.json()).toEqual({ created: 'abc' });
-    const either = await baseApp().handle(req('/items/either', { headers: { authorization: 'Bearer u1' } }));
+    const either = await (await baseApp()).handle(req('/items/either', { headers: { authorization: 'Bearer u1' } }));
     expect(either.status).toBe(200);
   });
 
   it('validates the body after access control (422 with issues)', async () => {
-    const anonymous = await baseApp().handle(json('/items', { name: 'a' }));
+    const anonymous = await (await baseApp()).handle(json('/items', { name: 'a' }));
     expect(anonymous.status).toBe(401);
-    const res = await baseApp().handle(json('/items', { name: 'a' }, { headers: { authorization: 'Bearer admin' } }));
+    const res = await (await baseApp()).handle(json('/items', { name: 'a' }, { headers: { authorization: 'Bearer admin' } }));
     expect(res.status).toBe(422);
     const body = (await res.json()) as any;
     expect(body.error).toBe('ValidationError');
@@ -162,13 +162,13 @@ describe('createApp: access control', () => {
 
 describe('createApp: @Serialize', () => {
   it('sends only what the schema keeps', async () => {
-    const res = await baseApp().handle(req('/items'));
+    const res = await (await baseApp()).handle(req('/items'));
     expect(await res.json()).toEqual([{ id: 1, name: 'one' }]);
   });
 
   it('fails closed: a non-matching value is a 500, never sent raw', async () => {
     const logger = { error: mock(() => {}), warn: mock(() => {}) };
-    const app = createApp({ controllers: [ItemsController], authenticate, authorizer, logger });
+    const app = await createApp({ controllers: [ItemsController], authenticate, authorizer, logger });
     const res = await app.handle(req('/items/broken'));
     expect(res.status).toBe(500);
     const text = await res.text();
@@ -179,7 +179,7 @@ describe('createApp: @Serialize', () => {
 });
 
 describe('createApp: boot invariants', () => {
-  it('refuses a route without an access declaration', () => {
+  it('refuses a route without an access declaration', async () => {
     @Controller('/x')
     class Undeclared {
       @Get()
@@ -187,7 +187,7 @@ describe('createApp: boot invariants', () => {
         return 1;
       }
     }
-    expect(() => createApp({ controllers: [Undeclared] })).toThrow(/declares no access control/);
+    await expect(createApp({ controllers: [Undeclared] })).rejects.toThrow(/declares no access control/);
   });
 
   it('accepts a class-level default and lets the method override it', async () => {
@@ -204,12 +204,12 @@ describe('createApp: boot invariants', () => {
         return 2;
       }
     }
-    const app = createApp({ controllers: [ClassDefault], logger: silent });
+    const app = await createApp({ controllers: [ClassDefault], logger: silent });
     expect((await app.handle(req('/c/private'))).status).toBe(401);
     expect((await app.handle(req('/c/open'))).status).toBe(200);
   });
 
-  it('refuses two access declarations on one method', () => {
+  it('refuses two access declarations on one method', async () => {
     @Controller('/x')
     class Mixed {
       @Get()
@@ -219,10 +219,10 @@ describe('createApp: boot invariants', () => {
         return 1;
       }
     }
-    expect(() => createApp({ controllers: [Mixed] })).toThrow(/more than one access rule/);
+    await expect(createApp({ controllers: [Mixed] })).rejects.toThrow(/more than one access rule/);
   });
 
-  it('refuses @Authorize without an authorizer', () => {
+  it('refuses @Authorize without an authorizer', async () => {
     @Controller('/x')
     class NeedsAuthorizer {
       @Get()
@@ -231,10 +231,10 @@ describe('createApp: boot invariants', () => {
         return 1;
       }
     }
-    expect(() => createApp({ controllers: [NeedsAuthorizer] })).toThrow(BootError);
+    await expect(createApp({ controllers: [NeedsAuthorizer] })).rejects.toThrow(BootError);
   });
 
-  it('refuses a duplicate route and a ".." path', () => {
+  it('refuses a duplicate route and a ".." path', async () => {
     @Controller('/d')
     class Duplicate {
       @Get('/:id')
@@ -248,7 +248,7 @@ describe('createApp: boot invariants', () => {
         return 2;
       }
     }
-    expect(() => createApp({ controllers: [Duplicate] })).toThrow(/already declared/);
+    await expect(createApp({ controllers: [Duplicate] })).rejects.toThrow(/already declared/);
 
     @Controller('/d')
     class DotDot {
@@ -258,10 +258,10 @@ describe('createApp: boot invariants', () => {
         return 1;
       }
     }
-    expect(() => createApp({ controllers: [DotDot] })).toThrow(/"\.\."/);
+    await expect(createApp({ controllers: [DotDot] })).rejects.toThrow(/"\.\."/);
   });
 
-  it('refuses a missing provider at boot, not on the first request', () => {
+  it('refuses a missing provider at boot, not on the first request', async () => {
     class Missing {}
     @Controller('/m')
     class NeedsMissing {
@@ -272,7 +272,7 @@ describe('createApp: boot invariants', () => {
         return 1;
       }
     }
-    expect(() => createApp({ controllers: [NeedsMissing] })).toThrow(/No provider for Missing/);
+    await expect(createApp({ controllers: [NeedsMissing] })).rejects.toThrow(/No provider for Missing/);
   });
 });
 
@@ -340,14 +340,14 @@ describe('createApp: guards, interceptors and metadata', () => {
   const app = () => createApp({ controllers: [Guarded, Wrapped], authenticate, interceptors: [tag('global')], logger: silent });
 
   it('runs DI-resolved guards with Reflector metadata (method overrides class)', async () => {
-    expect((await app().handle(req('/g/admin', { headers: { authorization: 'Bearer u1' } }))).status).toBe(403);
-    expect((await app().handle(req('/g/admin', { headers: { authorization: 'Bearer admin' } }))).status).toBe(200);
-    expect((await app().handle(req('/g/anyone', { headers: { authorization: 'Bearer u1' } }))).status).toBe(200);
+    expect((await (await app()).handle(req('/g/admin', { headers: { authorization: 'Bearer u1' } }))).status).toBe(403);
+    expect((await (await app()).handle(req('/g/admin', { headers: { authorization: 'Bearer admin' } }))).status).toBe(200);
+    expect((await (await app()).handle(req('/g/anyone', { headers: { authorization: 'Bearer u1' } }))).status).toBe(200);
   });
 
   it('chains interceptors outermost first: global, class, method', async () => {
     order.length = 0;
-    const res = await app().handle(req('/w'));
+    const res = await (await app()).handle(req('/w'));
     expect(await res.json()).toEqual({ data: 5 });
     expect(order).toEqual(['global:in', 'class:in', 'method:in', 'handler', 'method:out', 'class:out', 'global:out']);
   });
@@ -364,14 +364,14 @@ describe('createApp: modules, custom params and lifecycle', () => {
         return this.items.list().length;
       }
     }
-    @Module({ providers: [ItemsService] })
+    @Module({ providers: [ItemsService], exports: [ItemsService] })
     class ItemsModule {}
     @Module({ imports: [ItemsModule], controllers: [SvcController] })
     class AppModule {}
 
-    const app = createApp({ modules: [AppModule], overrides: [{ provide: ItemsService, useValue: { list: () => [1, 2, 3] } as any }], logger: silent });
+    const app = await createApp({ modules: [AppModule], overrides: [{ provide: ItemsService, useValue: { list: () => [1, 2, 3] } as any }], logger: silent });
     expect(await (await app.handle(req('/svc'))).text()).toBe('3');
-    expect(getContainer(app).get<any>(ItemsService).list()).toEqual([1, 2, 3]);
+    expect(getApplicationContext(app).get<any>(ItemsService).list()).toEqual([1, 2, 3]);
   });
 
   it('runs custom param decorators per request', async () => {
@@ -384,7 +384,7 @@ describe('createApp: modules, custom params and lifecycle', () => {
         return { locale };
       }
     }
-    const app = createApp({ controllers: [LocaleController], logger: silent });
+    const app = await createApp({ controllers: [LocaleController], logger: silent });
     expect(await (await app.handle(req('/l'))).json()).toEqual({ locale: 'en' });
     expect(await (await app.handle(req('/l', { headers: { 'accept-language': 'es' } }))).json()).toEqual({ locale: 'es' });
   });
@@ -409,7 +409,7 @@ describe('createApp: modules, custom params and lifecycle', () => {
         return 1;
       }
     }
-    const app = createApp({ controllers: [LifeController], logger: silent }).listen(0);
+    const app = (await createApp({ controllers: [LifeController], logger: silent })).listen(0);
     await Bun.sleep(10);
     await app.stop();
     expect(events).toEqual(['start', 'stop']);
@@ -449,7 +449,7 @@ describe('createApp: HTTP hardening', () => {
     createApp({ controllers: [HardenedController], logger: silent, cors: { origins: ['https://app.example.com'] }, ...extra });
 
   it('hides unexpected error details and still sends security and CORS headers on errors', async () => {
-    const res = await app().handle(req('/h/boom', { method: 'POST', headers: { origin: 'https://app.example.com' } }));
+    const res = await (await app()).handle(req('/h/boom', { method: 'POST', headers: { origin: 'https://app.example.com' } }));
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain('hunter2');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
@@ -457,8 +457,8 @@ describe('createApp: HTTP hardening', () => {
   });
 
   it('answers a CORS preflight only for allowed origins', async () => {
-    const preflight = (origin: string) =>
-      app().handle(req('/h/echo', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'POST' } }));
+    const preflight = async (origin: string) =>
+      (await app()).handle(req('/h/echo', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'POST' } }));
     const allowed = await preflight('https://app.example.com');
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get('access-control-allow-methods')).toContain('POST');
@@ -467,35 +467,35 @@ describe('createApp: HTTP hardening', () => {
   });
 
   it('rejects a cross-site state-changing request (CSRF) with headers on the refusal', async () => {
-    const res = await app().handle(json('/h/echo', { a: 1 }, { headers: { origin: 'https://evil.example' } }));
+    const res = await (await app()).handle(json('/h/echo', { a: 1 }, { headers: { origin: 'https://evil.example' } }));
     expect(res.status).toBe(403);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    const same = await app().handle(json('/h/echo', { a: 1 }, { headers: { origin: 'http://localhost' } }));
+    const same = await (await app()).handle(json('/h/echo', { a: 1 }, { headers: { origin: 'http://localhost' } }));
     expect(same.status).toBe(200);
   });
 
   it('rejects an over-sized declared body before reading it, honouring @UploadLimit', async () => {
-    const big = await app().handle(req('/h/echo', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': String(5 * 1024 * 1024) } }));
+    const big = await (await app()).handle(req('/h/echo', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': String(5 * 1024 * 1024) } }));
     expect(big.status).toBe(413);
-    const upload = await app().handle(
+    const upload = await (await app()).handle(
       req('/h/upload', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=x', 'content-length': String(8 * 1024 * 1024) } }),
     );
     expect(upload.status).not.toBe(413);
   });
 
   it('answers 400 to a malformed JSON body', async () => {
-    const res = await app().handle(req('/h/echo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":' }));
+    const res = await (await app()).handle(req('/h/echo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":' }));
     expect(res.status).toBe(400);
   });
 
   it('hands @RawBody the exact text', async () => {
     const body = '{"b":2,  "a":1}';
-    const res = await app().handle(req('/h/hook', { method: 'POST', headers: { 'content-type': 'application/json' }, body }));
+    const res = await (await app()).handle(req('/h/hook', { method: 'POST', headers: { 'content-type': 'application/json' }, body }));
     expect(await res.json()).toEqual({ raw: body });
   });
 
   it('answers 404 in the same JSON shape', async () => {
-    const res = await app().handle(req('/nowhere'));
+    const res = await (await app()).handle(req('/nowhere'));
     expect(res.status).toBe(404);
     expect(((await res.json()) as any).error).toBe('NotFoundError');
   });

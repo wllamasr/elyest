@@ -4,25 +4,26 @@ import { ForbiddenError, HttpError, UnauthorizedError, ValidationError } from '.
 import { createBodyLimits, type BodyLimitOptions } from '../security/body-limit';
 import { createCsrfGuard, type CsrfOptions } from '../security/csrf';
 import { runWithRequestMemo } from '../utils/request-memo';
-import { Container, type Constructor, type Provider } from './container';
-import type { GuardRef, InterceptorRef } from './decorators';
+import { ApplicationContext } from './app-context';
+import type { Constructor, Container, Provider } from './container';
+import type { GuardRef, InterceptorRef, ModuleImport } from './decorators';
+import { DiscoveryService } from './discovery';
 import { corsHeaders, corsPreflight, securityHeaders, withHeaders, type CorsOptions, type SecurityHeadersOptions } from './http-security';
+import { MODULE_GRAPH, applyOverrides, buildModuleGraph } from './modules';
 import { Reflector } from './reflector';
-import { BootError, collectModules, collectRoutes, type RouteRecord } from './routes';
+import { BootError, collectRoutes, type RouteRecord } from './routes';
 import { applySerializer, compileParam, toPlainResponse } from './serialize';
 import type { CanActivate, ExecutionContext, Interceptor, Logger } from './types';
 
 export interface AppOptions {
-  /** Root modules; their imports are walked once each. */
-  modules?: Constructor[];
-  /** Controllers outside any module. */
+  /** Root modules (classes or dynamic modules); their imports are walked once each. */
+  modules?: ModuleImport[];
+  /** App-level controllers, outside any module. They can inject app-level providers and the root modules' exports. */
   controllers?: Constructor[];
-  /** Providers outside any module. */
+  /** App-level providers, held by a global root module: every module can inject them. */
   providers?: Provider[];
-  /** Registered last, so they replace anything above (test doubles). */
+  /** Replace a provider wherever it is registered (or add it to the root module): test doubles. */
   overrides?: Provider[];
-  /** Bring your own container; default a fresh one per app. */
-  container?: Container;
 
   /**
    * Resolves the principal of a request (from a cookie, a bearer token...). Return `null`/`undefined` for anonymous.
@@ -57,17 +58,17 @@ export interface AppOptions {
   elysia?: ElysiaConfig<any>;
 }
 
-const appContainers = new WeakMap<object, Container>();
+const appContexts = new WeakMap<object, ApplicationContext>();
 
-/** The DI container behind an app built by `createApp`. */
-export function getContainer(app: object): Container {
-  const container = appContainers.get(app);
-  if (!container) throw new Error('This app was not created by elyest createApp()');
-  return container;
+/** The application context (providers, module containers, shutdown) behind an app built by `createApp`. */
+export function getApplicationContext(app: object): ApplicationContext {
+  const context = appContexts.get(app);
+  if (!context) throw new Error('This app was not created by elyest createApp()');
+  return context;
 }
 
-const resolveRef = <T>(container: Container, ref: Constructor<T> | T): T =>
-  typeof ref === 'function' ? container.get(ref as Constructor<T>) : (ref as T);
+const resolveRef = async <T>(container: Container, ref: Constructor<T> | T): Promise<T> =>
+  typeof ref === 'function' ? container.getAsync(ref as Constructor<T>) : (ref as T);
 
 const defaultLogger: Logger = {
   error: (message, meta) => console.error(message, meta ?? ''),
@@ -78,17 +79,21 @@ const defaultLogger: Logger = {
  * Builds an Elysia app from decorated controllers. The pipeline of every route, in order:
  * `beforeHandle` hooks → authenticate → access (`@Public`/`@Authenticated`/`@Authorize`) → guards (global, class, method) →
  * parameters (validated) → interceptors (global, class, method) → handler → `@Serialize` (fails closed).
- * Everything that can be wrong with the wiring fails here, at boot, not on the first request.
+ * Everything that can be wrong with the wiring fails here, at boot, not on the first request: the promise rejects.
+ * Async providers are awaited, then `onModuleInit` and `onApplicationBootstrap` run, before the app is returned.
  */
-export function createApp(options: AppOptions = {}) {
+export async function createApp(options: AppOptions = {}) {
   const logger = options.logger ?? defaultLogger;
-  const container = options.container ?? new Container();
-  const fromModules = collectModules(options.modules ?? []);
-  const controllers = [...fromModules.controllers, ...(options.controllers ?? []).filter((c) => !fromModules.controllers.includes(c))];
+  const graph = buildModuleGraph({
+    modules: options.modules ?? [],
+    providers: [Reflector, DiscoveryService, ...(options.providers ?? [])],
+    controllers: options.controllers ?? [],
+  });
+  graph.root.container.register({ provide: MODULE_GRAPH, useValue: graph });
+  graph.root.exportTokens.add(MODULE_GRAPH);
+  applyOverrides(graph, options.overrides ?? []);
 
-  container.register(Reflector, ...fromModules.providers, ...(options.providers ?? []), ...controllers, ...(options.overrides ?? []));
-
-  const routes = collectRoutes(controllers);
+  const routes = collectRoutes(graph.nodes.flatMap((node) => node.controllers));
   if (!options.authorizer) {
     const needing = routes.find((route) => route.access.kind === 'authorize');
     if (needing) {
@@ -96,10 +101,19 @@ export function createApp(options: AppOptions = {}) {
     }
   }
 
-  // Resolve the whole graph now: a missing provider or a cycle is a boot failure
-  container.validate();
-  const globalGuards = (options.guards ?? []).map((ref) => resolveRef<CanActivate>(container, ref));
-  const globalInterceptors = (options.interceptors ?? []).map((ref) => resolveRef<Interceptor>(container, ref));
+  // Resolve every module's providers now, imported modules first: a missing provider or a cycle is a boot failure
+  for (const node of graph.nodes) await node.container.init();
+  const rootContainer = graph.root.container;
+  const globalGuards = await Promise.all((options.guards ?? []).map((ref) => resolveRef<CanActivate>(rootContainer, ref)));
+  const globalInterceptors = await Promise.all((options.interceptors ?? []).map((ref) => resolveRef<Interceptor>(rootContainer, ref)));
+  const routeDeps = new Map<RouteRecord, { guards: CanActivate[]; interceptors: Interceptor[] }>();
+  for (const route of routes) {
+    const moduleContainer = graph.moduleOf(route.controller).container;
+    routeDeps.set(route, {
+      guards: await Promise.all(route.guards.map((ref) => resolveRef<CanActivate>(moduleContainer, ref))),
+      interceptors: await Promise.all(route.interceptors.map((ref) => resolveRef<Interceptor>(moduleContainer, ref))),
+    });
+  }
 
   const bodyLimits = options.bodyLimit === false ? undefined : createBodyLimits(options.bodyLimit ?? {});
   for (const route of routes) {
@@ -178,24 +192,17 @@ export function createApp(options: AppOptions = {}) {
 
   for (const route of routes) registerRoute(app, route);
 
-  app.onStart(async () => {
-    for (const instance of container.resolvedInstances()) {
-      if (typeof (instance as any)?.onApplicationBootstrap === 'function') await (instance as any).onApplicationBootstrap();
-    }
-  });
-  app.onStop(async () => {
-    for (const instance of container.resolvedInstances().reverse()) {
-      if (typeof (instance as any)?.onApplicationShutdown === 'function') await (instance as any).onApplicationShutdown();
-    }
-  });
-
-  appContainers.set(app, container);
+  const context = new ApplicationContext(graph);
+  app.onStop(() => context.close());
+  appContexts.set(app, context);
+  await context.init();
   return app;
 
   function registerRoute(target: Elysia<any, any, any, any, any, any, any>, route: RouteRecord) {
-    const instance: any = container.get(route.controller);
-    const guards = [...globalGuards, ...route.guards.map((ref) => resolveRef<CanActivate>(container, ref))];
-    const interceptors = [...globalInterceptors, ...route.interceptors.map((ref) => resolveRef<Interceptor>(container, ref))];
+    const instance: any = graph.moduleOf(route.controller).container.get(route.controller);
+    const deps = routeDeps.get(route)!;
+    const guards = [...globalGuards, ...deps.guards];
+    const interceptors = [...globalInterceptors, ...deps.interceptors];
     const resolvers = route.params.map((param) => ({ index: param.index, resolve: compileParam(param) }));
     const arity = resolvers.reduce((max, r) => Math.max(max, r.index + 1), 0);
     const at = `${route.controller.name}.${String(route.handlerName)}`;

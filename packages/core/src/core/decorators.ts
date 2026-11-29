@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Injectable, type Constructor, type Provider, type Scope } from './container';
+import { Injectable, type Constructor, type Provider, type Scope, type Token } from './container';
 import type { CanActivate, Interceptor, SchemaLike } from './types';
 
 /* ------------------------------------------------------------------ keys */
@@ -36,16 +36,40 @@ const normalizePrefix = (prefix: string): string => {
 
 /* --------------------------------------------------------------- modules */
 
-export interface ModuleMetadata {
-  imports?: Constructor[];
-  controllers?: Constructor[];
-  providers?: Provider[];
+/** A module configured at import time, e.g. `DatabaseModule.forRoot(options)`. Its fields are merged with the class's own `@Module` metadata. */
+export interface DynamicModule extends ModuleMetadata {
+  module: Constructor;
 }
 
-/** Groups controllers and providers; `imports` pulls in other modules. All providers share one container per application. */
+/** What a module can import: a module class or a dynamic module. */
+export type ModuleImport = Constructor | DynamicModule;
+
+export interface ModuleMetadata {
+  imports?: ModuleImport[];
+  controllers?: Constructor[];
+  providers?: Provider[];
+  /** Provider tokens (or imported modules, to re-export them) that modules importing this one may inject. */
+  exports?: Array<Token | ModuleImport>;
+  /** A global module's exports can be injected everywhere without importing it. */
+  global?: boolean;
+}
+
+export const GLOBAL_KEY = Symbol('elyest:global');
+
+/**
+ * Declares a module. Each module has its own container: its providers can inject each other, the exports of the modules
+ * it imports, and the exports of global modules. Nothing else.
+ */
 export function Module(metadata: ModuleMetadata): ClassDecorator {
   return (target) => {
     Reflect.defineMetadata(MODULE_KEY, metadata, target);
+  };
+}
+
+/** Makes a module global: its exports are visible to every module without importing it. Same as `global: true`. */
+export function Global(): ClassDecorator {
+  return (target) => {
+    Reflect.defineMetadata(GLOBAL_KEY, true, target);
   };
 }
 

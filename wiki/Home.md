@@ -1,0 +1,51 @@
+# elyest
+
+elyest is a TypeScript framework for HTTP APIs on [Bun](https://bun.sh) and [Elysia](https://elysiajs.com). You write decorated controllers and injectable services, group them in modules, and elyest builds an Elysia app with a request pipeline that is secure by default: every route must declare who may call it, bodies are size-limited and validated, answers can be filtered to a schema, and security headers and a CSRF check are on unless you turn them off. Wiring mistakes stop the app at boot, never on the first request.
+
+```ts
+import { Controller, Get, Public, createApp } from '@elyest/core';
+
+@Controller('/hello')
+class HelloController {
+  @Public()
+  @Get()
+  hello() {
+    return { message: 'Hello, world' };
+  }
+}
+
+const app = await createApp({ controllers: [HelloController] });
+app.listen(3000);
+```
+
+## Install
+
+```sh
+bun add @elyest/core elysia
+```
+
+Turn on `experimentalDecorators` and `emitDecoratorMetadata` in `tsconfig.json`. [Getting Started](Getting-Started) walks through a first app.
+
+## Packages and entry points
+
+| Import | Contents |
+| --- | --- |
+| `@elyest/core` | Controllers, routing, access control, validation, DI, modules, lifecycle, discovery, HTTP errors, `createApp` |
+| `@elyest/core/security` | Rate limiting, client IP, CSRF, body limits, secrets, sealed secrets, encryption, redaction |
+| `@elyest/core/net` | `safeFetch`, an SSRF-safe HTTP client |
+| `@elyest/core/webhooks` | Webhook signing and verification |
+| `@elyest/core/errors` | The `HttpError` classes alone |
+
+More packages are planned; see [Roadmap](Roadmap).
+
+## Topics
+
+**Building an API:** [Controllers and Routes](Controllers-and-Routes) · [Request Pipeline](Request-Pipeline) · [Access Control](Access-Control) · [Validation and Serialization](Validation-and-Serialization) · [Guards and Interceptors](Guards-and-Interceptors) · [Error Handling](Error-Handling)
+
+**Application structure:** [Dependency Injection](Dependency-Injection) · [Modules](Modules) · [Lifecycle Hooks](Lifecycle-Hooks) · [Discovery](Discovery)
+
+**Security:** [HTTP Security](HTTP-Security) · [Security Helpers](Security-Helpers) · [Safe Fetch](Safe-Fetch) · [Webhook Signatures](Webhook-Signatures)
+
+**Utilities and reference:** [Request Memo](Request-Memo) · [Testing](Testing) · [Configuration Reference](Configuration-Reference)
+
+**Project:** [Roadmap](Roadmap) · [Contributing](Contributing)

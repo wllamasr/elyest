@@ -1,11 +1,10 @@
 import 'reflect-metadata';
-import type { Constructor, Provider } from './container';
+import type { Constructor } from './container';
 import {
   ACCESS_KEY,
   CONTROLLER_KEY,
   GUARDS_KEY,
   INTERCEPTORS_KEY,
-  MODULE_KEY,
   PARAMS_KEY,
   ROUTES_KEY,
   SERIALIZE_KEY,
@@ -15,7 +14,6 @@ import {
   type GuardRef,
   type HttpMethod,
   type InterceptorRef,
-  type ModuleMetadata,
   type ParamDefinition,
   type RouteDefinition,
   type SerializeSchema,
@@ -52,27 +50,6 @@ const normalizePath = (path: string): string => {
   if (!trimmed || trimmed === '/') return '';
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 };
-
-/** Walks a module tree (each module once) and collects its controllers and providers in import order. */
-export function collectModules(roots: Constructor[]): { controllers: Constructor[]; providers: Provider[] } {
-  const controllers: Constructor[] = [];
-  const providers: Provider[] = [];
-  const visited = new Set<Constructor>();
-  const visit = (module: Constructor, trail: string[]) => {
-    if (visited.has(module)) return;
-    visited.add(module);
-    const metadata: ModuleMetadata | undefined = Reflect.getOwnMetadata(MODULE_KEY, module);
-    if (!metadata) throw new BootError(`${[...trail, module.name].join(' -> ')} is imported as a module but has no @Module()`);
-    for (const imported of metadata.imports ?? []) {
-      if (!imported) throw new BootError(`${module.name} imports an undefined module (a circular import between files?)`);
-      visit(imported, [...trail, module.name]);
-    }
-    providers.push(...(metadata.providers ?? []));
-    for (const controller of metadata.controllers ?? []) if (!controllers.includes(controller)) controllers.push(controller);
-  };
-  for (const root of roots) visit(root, []);
-  return { controllers, providers };
-}
 
 function resolveAccess(declarations: AccessDeclaration[] | undefined, where: string, at: string): AccessDeclaration | undefined {
   if (!declarations?.length) return undefined;
