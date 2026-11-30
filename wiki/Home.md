@@ -42,10 +42,12 @@ Turn on `experimentalDecorators` and `emitDecoratorMetadata` in `tsconfig.json`.
 | `@elyest/schedule` | Cron, interval and timeout jobs: [Scheduling](Scheduling) |
 | `@elyest/events` | In-process events with typed definitions: [Events](Events) |
 | `@elyest/openapi` | OpenAPI 3.1 documents from your controllers: [OpenAPI](OpenAPI) |
+| `@elyest/bullmq` | Durable background jobs on Redis with BullMQ: [Queues](Queues) |
+| `@elyest/microservices` | Signed messages and events between services over TCP, Redis or memory: [Microservices](Microservices) |
 | `@elyest/testing` | Test helpers: [Testing](Testing) |
 | `create-elyest` | `bun create elyest my-api`: [Project Generator](Project-Generator) |
 
-More packages are planned; see [Roadmap](Roadmap).
+[Roadmap](Roadmap) lists every package and what may come next.
 
 ## Topics
 
@@ -53,7 +55,7 @@ More packages are planned; see [Roadmap](Roadmap).
 
 **Application structure:** [Dependency Injection](Dependency-Injection) · [Modules](Modules) · [Lifecycle Hooks](Lifecycle-Hooks) · [Discovery](Discovery)
 
-**Packages:** [Config](Config) · [TypeORM](TypeORM) · [Auth](Auth) · [Cache](Cache) · [Scheduling](Scheduling) · [Events](Events) · [OpenAPI](OpenAPI) · [Testing](Testing) · [Project Generator](Project-Generator)
+**Packages:** [Config](Config) · [TypeORM](TypeORM) · [Auth](Auth) · [Cache](Cache) · [Scheduling](Scheduling) · [Events](Events) · [OpenAPI](OpenAPI) · [Queues](Queues) · [Microservices](Microservices) · [Testing](Testing) · [Project Generator](Project-Generator)
 
 **Security:** [HTTP Security](HTTP-Security) · [Security Helpers](Security-Helpers) · [Safe Fetch](Safe-Fetch) · [Webhook Signatures](Webhook-Signatures)
 

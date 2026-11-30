@@ -1,0 +1,18 @@
+{
+  "name": "@elyest/microservices",
+  "version": "0.1.0",
+  "description": "Message and event patterns over TCP, Redis and in-process transports, with signed envelopes, for elyest apps.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/wllamasr/elyest/wiki",
+  "files": ["src"],
+  "engines": { "bun": ">=1.2.0" },
+  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "repository": { "type": "git", "url": "git+https://github.com/wllamasr/elyest.git", "directory": "packages/microservices" },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "keywords": ["elysia", "bun", "elyest", "microservices", "rpc", "tcp", "redis"],
+  "peerDependencies": { "@elyest/core": "workspace:^" },
+  "devDependencies": { "@elyest/core": "workspace:*", "zod": "^4" }
+}

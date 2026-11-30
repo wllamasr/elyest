@@ -1,5 +1,5 @@
 import { describe, it, expect, spyOn } from 'bun:test';
-import { assertStrongSecrets, findSecretProblems, isWeakSecret } from '../src/security';
+import { assertStrongSecrets, findSecretProblems, isWeakSecret, signingKeyProblem } from '../src/security';
 
 const strong = 'x'.repeat(48);
 const spec = { required: ['JWT_SECRET', 'ENCRYPTION_KEY'], optional: ['JWT_REFRESH_SECRET'] };
@@ -57,5 +57,34 @@ describe('isWeakSecret', () => {
     expect(isWeakSecret('short')).toBe(true);
     expect(isWeakSecret('default-development-secret-key-min-32-chars')).toBe(true);
     expect(isWeakSecret(strong)).toBe(false);
+  });
+});
+
+describe('signingKeyProblem', () => {
+  const random = crypto.getRandomValues(new Uint8Array(32));
+
+  it('accepts 32 random bytes, as bytes or as text', () => {
+    expect(signingKeyProblem(random)).toBeUndefined();
+    expect(signingKeyProblem(Buffer.from(random).toString('base64url'))).toBeUndefined();
+  });
+
+  it('refuses short keys', () => {
+    expect(signingKeyProblem(random.subarray(0, 31))).toBe('the key must have at least 32 bytes');
+    expect(signingKeyProblem(Buffer.from(random).toString('base64url'), 64)).toBe('the key must have at least 64 bytes');
+  });
+
+  it('refuses patterns: repeated characters, blanks and zeros', () => {
+    for (const key of ['x'.repeat(40), 'ab'.repeat(20), ' '.repeat(40), new Uint8Array(32)]) {
+      expect(signingKeyProblem(key)).toBe('the key is a pattern, not random bytes');
+    }
+  });
+
+  it('refuses placeholders long enough to pass the length check', () => {
+    expect(signingKeyProblem('your-secret-key-change-in-production')).toBe('the key is a placeholder value');
+  });
+
+  it('never repeats the key', () => {
+    const key = 'abcdefgh'.repeat(2);
+    expect(signingKeyProblem(key)).not.toContain(key);
   });
 });

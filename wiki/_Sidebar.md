@@ -27,6 +27,8 @@
 - [Scheduling](Scheduling)
 - [Events](Events)
 - [OpenAPI](OpenAPI)
+- [Queues](Queues)
+- [Microservices](Microservices)
 - [Testing](Testing)
 
 **Security**

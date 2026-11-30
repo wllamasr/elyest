@@ -53,3 +53,29 @@ export function assertStrongSecrets(
   if (spec.production) throw new Error(message);
   (spec.warn ?? ((text: string) => console.warn(`[SECURITY] ${text}`)))(message);
 }
+
+/** Distinct byte values below which a key is a pattern (repeated characters, blanks, zeros), not random bytes. */
+const MIN_DISTINCT_KEY_BYTES = 8;
+
+/**
+ * Why `key` cannot key a signature (HMAC, JWT `HS*`, signed messages), or `undefined` when it can. A signing key needs at
+ * least `minBytes` bytes (default 32) with at least 8 distinct byte values, must not be blank and must not be a known
+ * placeholder. The answer never contains the key.
+ */
+export function signingKeyProblem(key: string | Uint8Array, minBytes: number = DEFAULT_MIN_SECRET_LENGTH): string | undefined {
+  let bytes: Uint8Array;
+  let text: string;
+  if (key instanceof Uint8Array) {
+    bytes = key;
+    text = new TextDecoder().decode(key);
+  } else if (typeof key === 'string') {
+    bytes = new TextEncoder().encode(key);
+    text = key;
+  } else {
+    return 'the key must be a string or a Uint8Array';
+  }
+  if (bytes.byteLength < minBytes) return `the key must have at least ${minBytes} bytes`;
+  if (text.trim() === '' || new Set(bytes).size < MIN_DISTINCT_KEY_BYTES) return 'the key is a pattern, not random bytes';
+  if (KNOWN_PLACEHOLDERS.has(text.trim().toLowerCase())) return 'the key is a placeholder value';
+  return undefined;
+}
